@@ -8,26 +8,25 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.kanban.patterns.comportamental.HistoricoObserver;
 import br.com.kanban.patterns.comportamental.NotificacaoObserver;
+import br.com.kanban.patterns.estrutural.QuadroFacade;
 
 @RestController
 @RequestMapping("/api")
 public class AtividadeController {
 
-    private final HistoricoObserver historico;
-    private final NotificacaoObserver notificacoes;
+    private final QuadroFacade quadro;
 
-    public AtividadeController(HistoricoObserver historico, NotificacaoObserver notificacoes) {
-        this.historico = historico;
-        this.notificacoes = notificacoes;
+    public AtividadeController(QuadroFacade quadro) {
+        this.quadro = quadro;
     }
 
     @GetMapping("/historico")
     public List<HistoricoObserver.Registro> historico() {
-        return historico.registros();
+        return quadro.historico();
     }
 
     @GetMapping("/notificacoes")
     public List<NotificacaoObserver.Notificacao> notificacoes() {
-        return notificacoes.notificacoes();
+        return quadro.notificacoes();
     }
 }
