@@ -12,7 +12,7 @@ function formatarData(iso) {
   return `${dia}/${mes}/${ano}`
 }
 
-export default function DetalhesCartao({ cartao, onFechar, onSalvar, onMover, onAdicionarExtra, onRemoverExtra, onRemover }) {
+export default function DetalhesCartao({ cartao, ocupacao, onFechar, onSalvar, onMover, onAdicionarExtra, onRemoverExtra, onRemover }) {
   const dialogo = useRef(null)
   const [titulo, setTitulo] = useState(cartao.titulo)
   const [descricao, setDescricao] = useState(cartao.descricao ?? '')
@@ -147,7 +147,10 @@ export default function DetalhesCartao({ cartao, onFechar, onSalvar, onMover, on
           <h3 id="detalhes-coluna">Coluna</h3>
           <Seletor
             rotulo="Coluna do cartão"
-            opcoes={COLUNAS.map((c) => ({ valor: c.id, nome: c.nome }))}
+            opcoes={COLUNAS.map((c) => {
+              const cheia = c.id !== cartao.coluna && ocupacao?.[c.id]?.cheia
+              return { valor: c.id, nome: cheia ? `${c.nome} (cheia)` : c.nome, desabilitada: cheia, dica: cheia ? 'Coluna cheia' : undefined }
+            })}
             valor={cartao.coluna}
             onMudar={(coluna) => coluna !== cartao.coluna && onMover(cartao.id, coluna)}
           />

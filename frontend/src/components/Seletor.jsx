@@ -7,6 +7,8 @@ export default function Seletor({ rotulo, opcoes, valor, onMudar }) {
           type="button"
           role="radio"
           aria-checked={opcao.valor === valor}
+          disabled={opcao.desabilitada}
+          title={opcao.dica}
           onClick={() => onMudar(opcao.valor)}
         >
           {opcao.nome}
