@@ -9,9 +9,9 @@ function hojeIso() {
   return new Date().toLocaleDateString('sv-SE')
 }
 
-export default function ExtrasCartao({ id, extras, coluna }) {
+export default function ExtrasCartao({ id, extras, concluido }) {
   const { prazo, etiquetas = [] } = extras ?? {}
-  const vencido = prazo && coluna !== 'FEITO' && prazo < hojeIso()
+  const vencido = prazo && !concluido && prazo < hojeIso()
 
   return (
     <footer className="cartao-rodape">

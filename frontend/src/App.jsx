@@ -10,7 +10,7 @@ import DetalhesCartao from './components/DetalhesCartao'
 import Filtros from './components/Filtros'
 import PainelAtividade from './components/PainelAtividade'
 import Quadro from './components/Quadro'
-import { limitesDe, ocupacaoDasColunas } from './colunas'
+import { ColunasProvider, ocupacaoDasColunas, prepararColunas } from './colunas'
 import { FILTROS_VAZIOS, aplicarFiltros, temFiltro } from './filtros'
 import './App.css'
 
@@ -49,7 +49,7 @@ export default function App() {
   const [avisos, setAvisos] = useState([])
   const [festa, setFesta] = useState(0)
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS)
-  const [limites, setLimites] = useState({})
+  const [colunas, setColunas] = useState([])
   const notificacoesConhecidas = useRef(null)
   const painelAbertoAgora = useRef(painelAberto)
   const proximoAviso = useRef(1)
@@ -57,7 +57,7 @@ export default function App() {
   const cartaoAberto = cartoes.find((c) => c.id === abertoId)
   const visiveis = aplicarFiltros(cartoes, filtros)
   const filtrando = temFiltro(filtros)
-  const ocupacao = ocupacaoDasColunas(cartoes, limites)
+  const ocupacao = ocupacaoDasColunas(cartoes, colunas)
   const naoLidas = painelAberto ? 0 : Math.max(0, notificacoes.length - lidas)
 
   useEffect(() => {
@@ -113,7 +113,7 @@ export default function App() {
     Promise.all([api.listar(), atividade.listarHistorico(), atividade.listarNotificacoes(), colunasApi.listar()])
       .then(([lista, movimentos, concluidos, resumoColunas]) => {
         setCartoes(lista)
-        setLimites(limitesDe(resumoColunas))
+        setColunas(prepararColunas(resumoColunas))
         setHistorico(movimentos)
         setNotificacoes(concluidos)
         registrarNotificacoes(concluidos)
@@ -135,15 +135,15 @@ export default function App() {
         return false
       })
 
-  async function mover(id, coluna) {
-    setCartoes((atuais) => atuais.map((c) => (c.id === id ? { ...c, coluna } : c)))
-    const ok = await acao(api.mover)(id, coluna)
+  async function mover(id, colunaId) {
+    setCartoes((atuais) => atuais.map((c) => (c.id === id ? { ...c, colunaId } : c)))
+    const ok = await acao(api.mover)(id, colunaId)
     if (!ok) api.listar().then(setCartoes).catch(() => {})
     return ok
   }
 
   return (
-    <>
+    <ColunasProvider value={colunas}>
       <div className="fundo" aria-hidden="true">
         <span />
         <span />
@@ -227,6 +227,11 @@ export default function App() {
                 onMover={mover}
                 onRemover={acao(api.remover)}
                 onAdicionarExtra={acao(api.adicionarExtra)}
+                onCriarColuna={acao(colunasApi.criar)}
+                onEditarColuna={acao(colunasApi.editar)}
+                onReordenarColunas={acao(colunasApi.reordenar)}
+                onMarcarConclusao={acao(colunasApi.marcarConclusao)}
+                onRemoverColuna={acao(colunasApi.remover)}
               />
             )}
           </div>
@@ -261,6 +266,6 @@ export default function App() {
       </main>
 
       <Avisos avisos={avisos} onFechar={fecharAviso} />
-    </>
+    </ColunasProvider>
   )
 }

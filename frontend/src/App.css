@@ -206,7 +206,8 @@
 
 .quadro {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* com 3 colunas fica igual a antes; com mais, elas quebram em linhas em vez de ficarem estreitas */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 14px;
   align-items: start;
 }
@@ -1748,3 +1749,70 @@ button.atividade-item:hover {
   font-size: 11px;
   color: var(--perigo);
 }
+
+/* Colunas personalizadas */
+
+.quadro-acoes {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.quadro-acoes .form-coluna {
+  width: min(100%, 320px);
+}
+
+.coluna-acoes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.coluna-acoes .botao-adicionar {
+  margin-left: 0;
+}
+
+.coluna-conclusao {
+  display: inline-flex;
+  color: var(--col-feito);
+}
+
+.botao-coluna-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--titulo);
+}
+
+.botao-coluna-menu:hover,
+.botao-coluna-menu[aria-expanded="true"] {
+  background: rgba(35, 35, 95, 0.06);
+}
+
+.menu-coluna {
+  top: 42px;
+  width: 220px;
+}
+
+.menu-coluna .menu-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--col-feito);
+}
+
+.menu .menu-perigo {
+  color: var(--perigo);
+}
+
+.coluna > .form-coluna {
+  margin-bottom: 12px;
+}
+
