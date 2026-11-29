@@ -6,13 +6,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.springframework.stereotype.Component;
 
-import br.com.kanban.domain.Coluna;
-
 @Component
 public class HistoricoObserver implements ObservadorCartao {
 
-    public record Registro(long cartaoId, String titulo, Coluna origem,
-                           Coluna destino, LocalDateTime horario) {}
+    // guarda também os nomes, para o histórico continuar legível se a coluna
+    // for renomeada ou removida depois
+    public record Registro(long cartaoId, String titulo, long origemId, String origemNome,
+                           long destinoId, String destinoNome, LocalDateTime horario) {}
 
     private final List<Registro> registros = new CopyOnWriteArrayList<>();
 
@@ -21,8 +21,10 @@ public class HistoricoObserver implements ObservadorCartao {
         registros.add(new Registro(
                 evento.cartao().getId(),
                 evento.cartao().getTitulo(),
-                evento.colunaOrigem(),
-                evento.colunaDestino(),
+                evento.colunaOrigem().id(),
+                evento.colunaOrigem().nome(),
+                evento.colunaDestino().id(),
+                evento.colunaDestino().nome(),
                 evento.horario()));
     }
 

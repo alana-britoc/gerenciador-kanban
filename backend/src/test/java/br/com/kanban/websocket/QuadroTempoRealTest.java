@@ -19,11 +19,12 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
+import br.com.kanban.repository.ColunaRepository;
 import br.com.kanban.config.WebSocketConfig;
-import br.com.kanban.domain.Coluna;
 import br.com.kanban.domain.TipoCartao;
 import br.com.kanban.patterns.comportamental.QuadroTempoRealObserver;
 import br.com.kanban.service.CartaoService;
+import br.com.kanban.service.ColunaService;
 import tools.jackson.databind.json.JsonMapper;
 
 // sobe o servidor de verdade; banco separado porque este teste grava (não usa rollback)
@@ -31,11 +32,22 @@ import tools.jackson.databind.json.JsonMapper;
         properties = "spring.datasource.url=jdbc:h2:mem:kanban-websocket;DB_CLOSE_DELAY=-1")
 class QuadroTempoRealTest {
 
+    @Autowired
+    private ColunaRepository colunaRepositorio;
+
+    /** Id da coluna pelo nome; as colunas iniciais são "A fazer", "Fazendo" e "Feito". */
+    private long coluna(String nome) {
+        return colunaRepositorio.findByNomeIgnoreCase(nome).orElseThrow().getId();
+    }
+
     @LocalServerPort
     private int porta;
 
     @Autowired
     private CartaoService service;
+
+    @Autowired
+    private ColunaService colunaService;
 
     @Autowired
     private QuadroWebSocketHandler handler;
@@ -86,7 +98,7 @@ class QuadroTempoRealTest {
         esperarConexoes(2);
         long id = service.criar(TipoCartao.TAREFA, "Tempo real", "", "Outra aba atualiza").getId();
 
-        service.mover(id, Coluna.FAZENDO);
+        service.mover(id, coluna("Fazendo"));
 
         for (BlockingQueue<String> aba : List.of(aba1, aba2)) {
             String recebida = aba.poll(5, TimeUnit.SECONDS);
@@ -95,8 +107,8 @@ class QuadroTempoRealTest {
                     json.readValue(recebida, QuadroTempoRealObserver.Mensagem.class);
             assertEquals(QuadroTempoRealObserver.CARTAO_MOVIDO, mensagem.evento());
             assertEquals(id, mensagem.cartaoId());
-            assertEquals(Coluna.A_FAZER, mensagem.origem());
-            assertEquals(Coluna.FAZENDO, mensagem.destino());
+            assertEquals(coluna("A fazer"), mensagem.origemId());
+            assertEquals(coluna("Fazendo"), mensagem.destinoId());
             assertNotNull(mensagem.horario());
         }
     }
@@ -108,11 +120,25 @@ class QuadroTempoRealTest {
         long id = service.criar(TipoCartao.TAREFA, "Rollback", "", "Ninguém é avisado").getId();
 
         transacao.executeWithoutResult(status -> {
-            service.mover(id, Coluna.FEITO);
+            service.mover(id, coluna("Feito"));
             status.setRollbackOnly();
         });
 
         assertNull(aba.poll(500, TimeUnit.MILLISECONDS), "avisou um movimento que não foi gravado");
-        assertEquals(Coluna.A_FAZER, service.item(id).getColuna());
+        assertEquals(coluna("A fazer"), service.item(id).getColunaId());
+    }
+
+    @Test
+    void mudancaNasColunasAvisaAsAbas() throws Exception {
+        BlockingQueue<String> aba = abrirAba();
+        esperarConexoes(1);
+
+        long id = colunaService.criar("Tempo real", null).id();
+        try {
+            assertEquals(ColunaService.COLUNAS_ALTERADAS, aba.poll(5, TimeUnit.SECONDS));
+        } finally {
+            colunaService.remover(id);
+        }
+        assertEquals(ColunaService.COLUNAS_ALTERADAS, aba.poll(5, TimeUnit.SECONDS));
     }
 }

@@ -2,7 +2,6 @@ package br.com.kanban.patterns.estrutural;
 
 import java.util.Objects;
 
-import br.com.kanban.domain.Coluna;
 import br.com.kanban.domain.Extras;
 import br.com.kanban.domain.TipoCartao;
 
@@ -30,7 +29,7 @@ public abstract class CartaoDecorator implements ItemQuadro {
     public String getDetalhe() { return item.getDetalhe(); }
 
     @Override
-    public Coluna getColuna() { return item.getColuna(); }
+    public long getColunaId() { return item.getColunaId(); }
 
     @Override
     public Extras getExtras() { return item.getExtras(); }

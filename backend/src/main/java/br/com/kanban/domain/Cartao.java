@@ -17,6 +17,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 
 @Entity
@@ -42,8 +43,10 @@ public class Cartao implements ItemQuadro {
     @Column(nullable = false, length = TAMANHO_TEXTO)
     private String detalhe;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    // nula no banco só para o ddl-auto conseguir criar a coluna numa tabela
+    // que já tem cartões (veja MigracaoColunas); todo cartão salvo tem coluna
+    @ManyToOne
+    @JoinColumn(name = "coluna_id")
     private Coluna coluna;
 
     // Os decoradores não são salvos: o banco guarda os extras na ordem em que
@@ -62,7 +65,6 @@ public class Cartao implements ItemQuadro {
         this.titulo = titulo;
         this.descricao = descricao;
         this.detalhe = detalhe;
-        this.coluna = Coluna.A_FAZER;
     }
 
     @Override public long getId() { return id; }
@@ -70,12 +72,15 @@ public class Cartao implements ItemQuadro {
     @Override public String getTitulo() { return titulo; }
     @Override public String getDescricao() { return descricao; }
     @Override public String getDetalhe() { return detalhe; }
-    @Override public Coluna getColuna() { return coluna; }
+    @Override public long getColunaId() { return coluna == null ? 0 : coluna.getId(); }
     @Override public Extras getExtras() { return Extras.NENHUM; }
 
     public void setTitulo(String titulo) { this.titulo = titulo; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public void setColuna(Coluna coluna) { this.coluna = coluna; }
+
+    // sem prefixo "get" para a entidade da coluna não ir para o JSON; o JSON leva o colunaId
+    public Coluna coluna() { return coluna; }
 
     // sem prefixo "get" para não aparecer no JSON do cartão
     public List<ExtraAplicado> extrasAplicados() {

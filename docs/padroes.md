@@ -60,17 +60,25 @@ classDiagram
 
 **Solução:** o serviço é o sujeito e mantém uma lista de observadores. Ao mover um cartão, ele avisa todos com um evento, e cada observador decide o que fazer.
 
+O evento (`MovimentoCartaoEvento`) leva o cartão e uma foto das colunas de origem e destino (`ColunaDoEvento`: id, nome e se é a coluna de conclusão), tirada no momento do movimento. Como as colunas são personalizadas, o `NotificacaoObserver` não procura uma coluna fixa: ele avisa quando o cartão chega na coluna marcada como **de conclusão**, seja ela qual for. O `HistoricoObserver` guarda os nomes das colunas junto dos ids, para o histórico continuar legível se uma coluna for renomeada ou removida depois.
+
 ```mermaid
 classDiagram
     class ObservadorCartao {
         <<interface>>
-        +cartaoMovido(evento)
+        +aoMoverCartao(evento)
     }
     class CartaoService {
         -observadores List~ObservadorCartao~
-        +inscrever(o)
-        +mover(id, destino)
+        +adicionarObservador(o)
+        +mover(id, colunaId)
     }
+    class MovimentoCartaoEvento {
+        +cartao
+        +colunaOrigem ColunaDoEvento
+        +colunaDestino ColunaDoEvento
+    }
+    CartaoService ..> MovimentoCartaoEvento : cria
     CartaoService --> ObservadorCartao : avisa
     ObservadorCartao <|.. HistoricoObserver
     ObservadorCartao <|.. NotificacaoObserver
@@ -82,6 +90,8 @@ No front, o histórico e as notificações aparecem em um painel ao lado do quad
 
 ### Quadro em tempo real
 
-O `QuadroTempoRealObserver` é mais um observador: a cada movimento, ele publica uma mensagem pequena (`evento`, `cartaoId`, `origem`, `destino`, `horario`) no WebSocket `/ws/quadro`, e o `QuadroWebSocketHandler` a envia para todas as abas conectadas. O front passa a ser um observador também: ao receber a mensagem, recarrega o quadro. Como o `CartaoService` só conhece a interface `ObservadorCartao`, nada mudou nele para isso.
+O `QuadroTempoRealObserver` é mais um observador: a cada movimento, ele publica uma mensagem pequena (`evento`, `cartaoId`, `origemId`, `destinoId`, `horario`) no WebSocket `/ws/quadro`, e o `QuadroWebSocketHandler` a envia para todas as abas conectadas. O front passa a ser um observador também: ao receber a mensagem, recarrega o quadro. Como o `CartaoService` só conhece a interface `ObservadorCartao`, nada mudou nele para isso.
 
 Como o `CartaoService` só avisa os observadores depois que a transação do movimento faz commit, um movimento desfeito não chega a ninguém, e a aba que recarrega o quadro já recebe a coluna nova. Os observadores já rodam dentro desse "depois do commit", então não devem agendar outro: o Spring não executa um callback registrado nessa fase, e o aviso se perderia.
+
+Mudanças nas colunas (criar, renomear, reordenar, marcar a de conclusão, remover) também chegam às outras abas: o `ColunaService` envia `{"evento":"COLUNAS_ALTERADAS"}` pelo mesmo WebSocket, depois do commit. Esse aviso não passa pelo Observer dos cartões, porque não é um movimento de cartão.

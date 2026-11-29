@@ -1,6 +1,6 @@
 # Gerenciador Kanban
 
-Projeto da disciplina de Padrões de Projeto. É um quadro Kanban simples, com as colunas **A fazer**, **Fazendo** e **Feito**, em que os cartões são criados, movidos entre as colunas e removidos.
+Projeto da disciplina de Padrões de Projeto. É um quadro Kanban simples, em que os cartões são criados, movidos entre as colunas e removidos. O quadro começa com as colunas **A fazer**, **Fazendo** (limite de 3 cartões) e **Feito**, e as colunas podem ser criadas, renomeadas, reordenadas e removidas. Uma delas é a coluna **de conclusão**: chegar nela gera a notificação de cartão concluído.
 
 O objetivo é aplicar três padrões do GoF, um de cada tipo:
 
@@ -61,7 +61,7 @@ npm run dev
 
 O front encaminha as chamadas de `/api` e o WebSocket `/ws` para o back, então os dois precisam estar rodando.
 
-Os dados ficam em `backend/data/` (banco H2 embutido, não precisa instalar nada) e continuam lá quando o back reinicia. Na primeira vez, com o banco vazio, o back cria dois cartões de exemplo. Para voltar ao quadro inicial, pare o back e apague a pasta `backend/data/`. Os testes usam um banco só em memória e não mexem nessa pasta.
+Os dados ficam em `backend/data/` (banco H2 embutido, não precisa instalar nada) e continuam lá quando o back reinicia. Na primeira vez, com o banco vazio, o back cria as três colunas iniciais e dois cartões de exemplo. Um banco de antes das colunas personalizadas é migrado sozinho ao subir: cada cartão vai para a coluna inicial correspondente. Para voltar ao quadro inicial, pare o back e apague a pasta `backend/data/`. Os testes usam um banco só em memória e não mexem nessa pasta.
 
 **Testes do back:**
 
@@ -76,10 +76,16 @@ cd backend
 | --- | --- | --- |
 | GET | `/api/cartoes` | lista os cartões |
 | POST | `/api/cartoes` | cria um cartão (`tipo`, `titulo`, `descricao` opcional, `detalhe` obrigatório) |
-| PATCH | `/api/cartoes/{id}/coluna` | move o cartão (`coluna`: `A_FAZER`, `FAZENDO` ou `FEITO`) |
+| PATCH | `/api/cartoes/{id}/coluna` | move o cartão (`colunaId`); devolve 409 se a coluna estiver cheia |
 | POST | `/api/cartoes/{id}/extras` | adiciona um extra (`tipo`: `PRAZO`, `PRIORIDADE` ou `ETIQUETA`; `valor`: data `AAAA-MM-DD`, `BAIXA`/`MEDIA`/`ALTA` ou o texto da etiqueta) |
 | DELETE | `/api/cartoes/{id}` | remove o cartão |
 | PATCH | `/api/cartoes/{id}` | edita os textos do cartão (`titulo`, `descricao` opcional, `detalhe`) |
 | DELETE | `/api/cartoes/{id}/extras/{tipo}` | remove um extra (`PRAZO`, `PRIORIDADE` ou `ETIQUETA`; para etiqueta, informe `?valor=`) |
+| GET | `/api/colunas` | lista as colunas em ordem (`id`, `nome`, `posicao`, `conclusao`, `limite`, `quantidade`) |
+| POST | `/api/colunas` | cria uma coluna no fim (`nome`, `limite` opcional) |
+| PATCH | `/api/colunas/{id}` | renomeia e muda o limite (`nome`, `limite`; `limite: null` tira o limite) |
+| PUT | `/api/colunas/ordem` | reordena (`ids`: todas as colunas, na ordem nova) |
+| PUT | `/api/colunas/{id}/conclusao` | marca a coluna como a de conclusão |
+| DELETE | `/api/colunas/{id}` | remove a coluna; não remove a última, a de conclusão nem uma com cartões |
 
-**Tempo real:** o WebSocket `ws://localhost:8080/ws/quadro` envia uma mensagem a cada cartão movido, por exemplo `{"evento":"CARTAO_MOVIDO","cartaoId":1,"origem":"A_FAZER","destino":"FEITO","horario":"..."}`. O quadro escuta essa rota e se atualiza sozinho, então mover um cartão numa aba muda as outras abas abertas.
+**Tempo real:** o WebSocket `ws://localhost:8080/ws/quadro` envia uma mensagem a cada cartão movido, por exemplo `{"evento":"CARTAO_MOVIDO","cartaoId":1,"origemId":1,"destinoId":3,"horario":"..."}`, e `{"evento":"COLUNAS_ALTERADAS"}` quando as colunas mudam. O quadro escuta essa rota e se atualiza sozinho, então mover um cartão numa aba muda as outras abas abertas.

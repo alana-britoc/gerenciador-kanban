@@ -2,18 +2,40 @@ package br.com.kanban.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
-import br.com.kanban.domain.Coluna;
+import br.com.kanban.repository.ColunaRepository;
 import br.com.kanban.domain.TipoCartao;
 import br.com.kanban.patterns.estrutural.ItemQuadro;
 
 @DataJpaTest
-@Import(CartaoService.class)
+@Import({CartaoService.class, ColunaService.class})
 class LimiteColunaTest {
+
+    @Autowired
+    private ColunaService colunaService;
+
+    // no @DataJpaTest o ApplicationRunner não roda, então as colunas são criadas aqui
+    @BeforeEach
+    void criarColunas() {
+        colunaService.criarColunasIniciais();
+    }
+
+    @Autowired
+    private ColunaRepository colunaRepositorio;
+
+    /** Id da coluna pelo nome; as colunas iniciais são "A fazer", "Fazendo" e "Feito". */
+    private long coluna(String nome) {
+        return colunaRepositorio.findByNomeIgnoreCase(nome).orElseThrow().getId();
+    }
+
+    private void limitar(String nome, int limite) {
+        colunaService.editar(coluna(nome), nome, limite);
+    }
 
     @Autowired
     private CartaoService service;
@@ -24,59 +46,59 @@ class LimiteColunaTest {
 
     @Test
     void colunaCheiaRecusaOMovimentoEMantemOCartaoOndeEstava() {
-        service.definirLimite(Coluna.FAZENDO, 2);
-        service.mover(novo("a").getId(), Coluna.FAZENDO);
-        service.mover(novo("b").getId(), Coluna.FAZENDO);
+        limitar("Fazendo", 2);
+        service.mover(novo("a").getId(), coluna("Fazendo"));
+        service.mover(novo("b").getId(), coluna("Fazendo"));
         ItemQuadro c = novo("c");
 
         ColunaCheiaException e = assertThrows(ColunaCheiaException.class,
-                () -> service.mover(c.getId(), Coluna.FAZENDO));
+                () -> service.mover(c.getId(), coluna("Fazendo")));
 
-        assertTrue(e.getMessage().contains("FAZENDO"));
+        assertTrue(e.getMessage().contains("Fazendo"));
         assertTrue(e.getMessage().contains("2"));
-        assertEquals(Coluna.A_FAZER, service.item(c.getId()).getColuna());
+        assertEquals(coluna("A fazer"), service.item(c.getId()).getColunaId());
     }
 
     @Test
     void semLimiteAColunaAceitaQuantosCartoesForem() {
         for (int i = 0; i < 5; i++) {
-            service.mover(novo("c" + i).getId(), Coluna.FEITO);
+            service.mover(novo("c" + i).getId(), coluna("Feito"));
         }
 
-        assertEquals(5, service.colunas().get(Coluna.FEITO.ordinal()).quantidade());
+        assertEquals(5, colunaService.listar().get(2).quantidade());
     }
 
     @Test
     void liberarUmaVagaPermiteMoverDeNovo() {
-        service.definirLimite(Coluna.FAZENDO, 1);
+        limitar("Fazendo", 1);
         ItemQuadro a = novo("a");
         ItemQuadro b = novo("b");
-        service.mover(a.getId(), Coluna.FAZENDO);
-        assertThrows(ColunaCheiaException.class, () -> service.mover(b.getId(), Coluna.FAZENDO));
+        service.mover(a.getId(), coluna("Fazendo"));
+        assertThrows(ColunaCheiaException.class, () -> service.mover(b.getId(), coluna("Fazendo")));
 
-        service.mover(a.getId(), Coluna.FEITO);
+        service.mover(a.getId(), coluna("Feito"));
 
-        assertEquals(Coluna.FAZENDO, service.mover(b.getId(), Coluna.FAZENDO).getColuna());
+        assertEquals(coluna("Fazendo"), service.mover(b.getId(), coluna("Fazendo")).getColunaId());
     }
 
     @Test
     void moverParaAColunaEmQueJaEstaNaoContaComoEntrada() {
-        service.definirLimite(Coluna.FAZENDO, 1);
+        limitar("Fazendo", 1);
         ItemQuadro a = novo("a");
-        service.mover(a.getId(), Coluna.FAZENDO);
+        service.mover(a.getId(), coluna("Fazendo"));
 
-        assertDoesNotThrow(() -> service.mover(a.getId(), Coluna.FAZENDO));
+        assertDoesNotThrow(() -> service.mover(a.getId(), coluna("Fazendo")));
     }
 
     @Test
     void resumoMostraQuantidadeELimiteDeCadaColuna() {
-        service.definirLimite(Coluna.FAZENDO, 3);
-        service.mover(novo("a").getId(), Coluna.FAZENDO);
-        service.mover(novo("b").getId(), Coluna.FAZENDO);
+        limitar("Fazendo", 3);
+        service.mover(novo("a").getId(), coluna("Fazendo"));
+        service.mover(novo("b").getId(), coluna("Fazendo"));
 
-        CartaoService.ResumoColuna fazendo = service.colunas().get(Coluna.FAZENDO.ordinal());
+        ColunaService.ResumoColuna fazendo = colunaService.listar().get(1);
         assertEquals(2, fazendo.quantidade());
         assertEquals(3, fazendo.limite());
-        assertNull(service.colunas().get(Coluna.A_FAZER.ordinal()).limite());
+        assertNull(colunaService.listar().get(0).limite());
     }
 }

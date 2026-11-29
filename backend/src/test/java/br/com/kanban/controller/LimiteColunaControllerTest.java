@@ -17,7 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.kanban.domain.Coluna;
+import br.com.kanban.repository.ColunaRepository;
+import br.com.kanban.service.ColunaService;
 import br.com.kanban.domain.TipoCartao;
 import br.com.kanban.service.CartaoService;
 
@@ -27,6 +28,21 @@ import br.com.kanban.service.CartaoService;
 class LimiteColunaControllerTest {
 
     @Autowired
+    private ColunaService colunaService;
+
+    @Autowired
+    private ColunaRepository colunaRepositorio;
+
+    /** Id da coluna pelo nome; as colunas iniciais são "A fazer", "Fazendo" e "Feito". */
+    private long coluna(String nome) {
+        return colunaRepositorio.findByNomeIgnoreCase(nome).orElseThrow().getId();
+    }
+
+    private void limitar(String nome, int limite) {
+        colunaService.editar(coluna(nome), nome, limite);
+    }
+
+    @Autowired
     private MockMvc mvc;
 
     @Autowired
@@ -34,7 +50,7 @@ class LimiteColunaControllerTest {
 
     @AfterEach
     void tirarLimite() {
-        service.definirLimite(Coluna.FAZENDO, 0);
+        colunaService.editar(coluna("Fazendo"), "Fazendo", null);
     }
 
     private long novoCartao(String titulo) {
@@ -44,29 +60,29 @@ class LimiteColunaControllerTest {
     private ResultActions moverParaFazendo(long id) throws Exception {
         return mvc.perform(patch("/api/cartoes/" + id + "/coluna")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"coluna\":\"FAZENDO\"}"));
+                .content("{\"colunaId\":" + coluna("Fazendo") + "}"));
     }
 
     @Test
     void colunaCheiaDevolve409ComMensagemClara() throws Exception {
-        service.definirLimite(Coluna.FAZENDO, 1);
+        limitar("Fazendo", 1);
         long a = novoCartao("a");
         long b = novoCartao("b");
 
         moverParaFazendo(a).andExpect(status().isOk());
         moverParaFazendo(b)
                 .andExpect(status().isConflict())
-                .andExpect(content().string(Matchers.containsString("FAZENDO")));
+                .andExpect(content().string(Matchers.containsString("Fazendo")));
     }
 
     @Test
     void colunasDevolveContadorELimite() throws Exception {
-        service.definirLimite(Coluna.FAZENDO, 1);
+        limitar("Fazendo", 1);
         moverParaFazendo(novoCartao("a")).andExpect(status().isOk());
 
         mvc.perform(get("/api/colunas"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[1].coluna").value("FAZENDO"))
+                .andExpect(jsonPath("$[1].nome").value("Fazendo"))
                 .andExpect(jsonPath("$[1].quantidade").value(1))
                 .andExpect(jsonPath("$[1].limite").value(1));
     }

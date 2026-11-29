@@ -1,11 +1,8 @@
 package br.com.kanban.service;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.slf4j.Logger;
@@ -20,6 +17,7 @@ import br.com.kanban.domain.Cartao;
 import br.com.kanban.domain.Coluna;
 import br.com.kanban.domain.ExtraAplicado;
 import br.com.kanban.domain.TipoCartao;
+import br.com.kanban.patterns.comportamental.ColunaDoEvento;
 import br.com.kanban.patterns.comportamental.MovimentoCartaoEvento;
 import br.com.kanban.patterns.comportamental.ObservadorCartao;
 import br.com.kanban.patterns.criacional.BugFactory;
@@ -36,18 +34,16 @@ public class CartaoService {
 
     private static final Logger log = LoggerFactory.getLogger(CartaoService.class);
 
-    /** Situação de uma coluna; limite é null quando a coluna não tem limite. */
-    public record ResumoColuna(Coluna coluna, long quantidade, Integer limite) {}
-
     private final CartaoRepository repositorio;
+    private final ColunaService colunas;
     private final CartaoFactory tarefaFactory = new TarefaFactory();
     private final CartaoFactory bugFactory = new BugFactory();
     private final CartaoFactory melhoriaFactory = new MelhoriaFactory();
     private final List<ObservadorCartao> observadores = new CopyOnWriteArrayList<>();
-    private final Map<Coluna, Integer> limites = new ConcurrentHashMap<>();
 
-    public CartaoService(CartaoRepository repositorio) {
+    public CartaoService(CartaoRepository repositorio, ColunaService colunas) {
         this.repositorio = repositorio;
+        this.colunas = colunas;
     }
 
     @Transactional(readOnly = true)
@@ -71,26 +67,11 @@ public class CartaoService {
         return decorado;
     }
 
-    // Factory Method
+    // Factory Method; o cartão novo entra na primeira coluna do quadro
     public ItemQuadro criar(TipoCartao tipo, String titulo, String descricao, String detalhe) {
-        Cartao cartao = repositorio.save(fabrica(tipo).criar(titulo, descricao, detalhe));
-        return decorar(cartao);
-    }
-
-    // Limite de cartões por coluna: limite <= 0 tira o limite
-    public void definirLimite(Coluna coluna, int limite) {
-        if (limite > 0) {
-            limites.put(coluna, limite);
-        } else {
-            limites.remove(coluna);
-        }
-    }
-
-    @Transactional(readOnly = true)
-    public List<ResumoColuna> colunas() {
-        return Arrays.stream(Coluna.values())
-                .map(c -> new ResumoColuna(c, repositorio.countByColuna(c), limites.get(c)))
-                .toList();
+        Cartao cartao = fabrica(tipo).criar(titulo, descricao, detalhe);
+        cartao.setColuna(colunas.primeira());
+        return decorar(repositorio.save(cartao));
     }
 
     // Observer: o serviço só conhece a interface, não os observadores concretos
@@ -102,16 +83,20 @@ public class CartaoService {
         observadores.remove(observador);
     }
 
-    public Cartao mover(long id, Coluna destino) {
+    public Cartao mover(long id, long colunaId) {
         Cartao cartao = buscar(id);
-        Coluna origem = cartao.getColuna();
-        if (origem != destino) {
+        Coluna destino = colunas.buscar(colunaId);
+        Coluna origem = cartao.coluna();
+        boolean mudou = origem.getId() != destino.getId();
+        if (mudou) {
             verificarLimite(destino);
         }
         cartao.setColuna(destino);
         Cartao salvo = repositorio.save(cartao);
-        if (origem != destino) {
-            notificarAposCommit(new MovimentoCartaoEvento(salvo, origem, destino, LocalDateTime.now()));
+        if (mudou) {
+            // a foto das colunas é tirada agora, dentro da transação
+            notificarAposCommit(new MovimentoCartaoEvento(salvo, ColunaDoEvento.de(origem),
+                    ColunaDoEvento.de(destino), LocalDateTime.now()));
         }
         return salvo;
     }
@@ -121,7 +106,7 @@ public class CartaoService {
     }
 
     private void verificarLimite(Coluna destino) {
-        Integer limite = limites.get(destino);
+        Integer limite = destino.getLimite();
         if (limite != null && repositorio.countByColuna(destino) >= limite) {
             throw new ColunaCheiaException(destino, limite);
         }
