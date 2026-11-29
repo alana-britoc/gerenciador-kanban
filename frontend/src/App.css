@@ -1711,3 +1711,40 @@ button.atividade-item:hover {
     display: none;
   }
 }
+
+/* Limite de cartões por coluna */
+
+.contador-cheio {
+  background: color-mix(in srgb, var(--perigo) 14%, white);
+  color: var(--perigo);
+  font-weight: 600;
+}
+
+.coluna-recusa {
+  background: color-mix(in srgb, var(--perigo) 6%, rgba(255, 255, 255, 0.85));
+  outline: 2px dashed var(--perigo);
+  outline-offset: -2px;
+  cursor: not-allowed;
+}
+
+.solte-recusado {
+  border-color: var(--perigo);
+  background: color-mix(in srgb, var(--perigo) 8%, transparent);
+  color: var(--perigo);
+}
+
+.menu button:disabled,
+.seletor button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.menu button:disabled:hover {
+  background: transparent;
+}
+
+.menu-observacao {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--perigo);
+}
