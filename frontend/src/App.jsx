@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bell, CalendarDays, CircleAlert, Columns3, SquareKanban, X } from 'lucide-react'
-import * as atividade from './api/atividade'
 import * as api from './api/cartoes'
 import * as colunasApi from './api/colunas'
+import * as quadroApi from './api/quadro'
 import { escutarQuadro } from './api/tempoReal'
 import Avisos from './components/Avisos'
 import Calendario from './components/Calendario'
@@ -110,8 +110,10 @@ export default function App() {
   }
 
   const carregar = () =>
-    Promise.all([api.listar(), atividade.listarHistorico(), atividade.listarNotificacoes(), colunasApi.listar()])
-      .then(([lista, movimentos, concluidos, resumoColunas]) => {
+    // uma chamada só: o GET /api/quadro (Facade) devolve cartões, colunas, histórico e notificações
+    quadroApi
+      .visaoGeral()
+      .then(({ cartoes: lista, colunas: resumoColunas, historico: movimentos, notificacoes: concluidos }) => {
         setCartoes(lista)
         setColunas(prepararColunas(resumoColunas))
         setHistorico(movimentos)
