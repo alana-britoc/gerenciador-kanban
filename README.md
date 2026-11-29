@@ -2,12 +2,13 @@
 
 Projeto da disciplina de Padrões de Projeto. É um quadro Kanban simples, em que os cartões são criados, movidos entre as colunas e removidos. O quadro começa com as colunas **A fazer**, **Fazendo** (limite de 3 cartões) e **Feito**, e as colunas podem ser criadas, renomeadas, reordenadas e removidas. Uma delas é a coluna **de conclusão**: chegar nela gera a notificação de cartão concluído.
 
-O objetivo é aplicar três padrões do GoF, um de cada tipo:
+O objetivo é aplicar padrões do GoF, pelo menos um de cada tipo:
 
 | Tipo | Padrão | Onde entra |
 | --- | --- | --- |
 | Criacional | **Factory Method** | criação dos tipos de cartão (tarefa, bug, melhoria) |
 | Estrutural | **Decorator** | extras de um cartão (prazo, prioridade, etiqueta) sem uma subclasse para cada combinação |
+| Estrutural | **Facade** | uma porta de entrada única para o quadro: os controllers falam só com o `QuadroFacade`, e o `GET /api/quadro` devolve a tela inteira numa chamada |
 | Comportamental | **Observer** | quando um cartão muda de coluna, o histórico, as notificações e os quadros abertos (por WebSocket) são avisados |
 
 Os detalhes e os diagramas de cada padrão estão em [`docs/padroes.md`](docs/padroes.md).
@@ -30,7 +31,7 @@ gerenciador-kanban/
 │       ├── service/               # regras do quadro
 │       └── patterns/
 │           ├── criacional/        # Factory Method
-│           ├── estrutural/        # Decorator
+│           ├── estrutural/        # Decorator e Facade
 │           └── comportamental/    # Observer
 ├── frontend/                      # tela do quadro em React
 │   └── src/
@@ -74,6 +75,7 @@ cd backend
 
 | Método | Rota | O que faz |
 | --- | --- | --- |
+| GET | `/api/quadro` | a tela inteira numa chamada: `cartoes`, `colunas`, `historico` e `notificacoes` |
 | GET | `/api/cartoes` | lista os cartões |
 | POST | `/api/cartoes` | cria um cartão (`tipo`, `titulo`, `descricao` opcional, `detalhe` obrigatório) |
 | PATCH | `/api/cartoes/{id}/coluna` | move o cartão (`colunaId`); devolve 409 se a coluna estiver cheia |
