@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell, CalendarDays, CircleAlert, Columns3, SquareKanban, X } from 'lucide-react'
 import * as atividade from './api/atividade'
 import * as api from './api/cartoes'
+import * as colunasApi from './api/colunas'
 import { escutarQuadro } from './api/tempoReal'
 import Avisos from './components/Avisos'
 import Calendario from './components/Calendario'
@@ -9,6 +10,7 @@ import DetalhesCartao from './components/DetalhesCartao'
 import Filtros from './components/Filtros'
 import PainelAtividade from './components/PainelAtividade'
 import Quadro from './components/Quadro'
+import { limitesDe, ocupacaoDasColunas } from './colunas'
 import { FILTROS_VAZIOS, aplicarFiltros, temFiltro } from './filtros'
 import './App.css'
 
@@ -47,6 +49,7 @@ export default function App() {
   const [avisos, setAvisos] = useState([])
   const [festa, setFesta] = useState(0)
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS)
+  const [limites, setLimites] = useState({})
   const notificacoesConhecidas = useRef(null)
   const painelAbertoAgora = useRef(painelAberto)
   const proximoAviso = useRef(1)
@@ -54,6 +57,7 @@ export default function App() {
   const cartaoAberto = cartoes.find((c) => c.id === abertoId)
   const visiveis = aplicarFiltros(cartoes, filtros)
   const filtrando = temFiltro(filtros)
+  const ocupacao = ocupacaoDasColunas(cartoes, limites)
   const naoLidas = painelAberto ? 0 : Math.max(0, notificacoes.length - lidas)
 
   useEffect(() => {
@@ -106,9 +110,10 @@ export default function App() {
   }
 
   const carregar = () =>
-    Promise.all([api.listar(), atividade.listarHistorico(), atividade.listarNotificacoes()])
-      .then(([lista, movimentos, concluidos]) => {
+    Promise.all([api.listar(), atividade.listarHistorico(), atividade.listarNotificacoes(), colunasApi.listar()])
+      .then(([lista, movimentos, concluidos, resumoColunas]) => {
         setCartoes(lista)
+        setLimites(limitesDe(resumoColunas))
         setHistorico(movimentos)
         setNotificacoes(concluidos)
         registrarNotificacoes(concluidos)
@@ -215,6 +220,8 @@ export default function App() {
                 cartoes={visiveis}
                 festa={festa}
                 filtrando={filtrando}
+                ocupacao={ocupacao}
+                onRecusar={setErro}
                 onAbrir={setAbertoId}
                 onCriar={acao(api.criar)}
                 onMover={mover}
@@ -242,6 +249,7 @@ export default function App() {
           <DetalhesCartao
             key={cartaoAberto.id}
             cartao={cartaoAberto}
+            ocupacao={ocupacao}
             onFechar={() => setAbertoId(null)}
             onSalvar={acao(api.editar)}
             onMover={mover}

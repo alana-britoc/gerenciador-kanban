@@ -24,23 +24,39 @@ function Faiscas() {
   )
 }
 
-export default function Coluna({ coluna, quantidade, arrastado, criando, filtrando, onAlternarCriacao, formulario, festa = 0, children }) {
+function Contador({ quantidade, ocupacao }) {
+  const { total, limite, cheia } = ocupacao ?? {}
+  // sem limite, mostra só os cartões visíveis, como antes do limite existir
+  if (limite == null) return <span className="contador">{quantidade}</span>
+  return (
+    <span
+      className={`contador${cheia ? ' contador-cheio' : ''}`}
+      aria-label={`${total} de ${limite} ${limite === 1 ? 'cartão' : 'cartões'}${cheia ? ', coluna cheia' : ''}`}
+      title={cheia ? 'Coluna cheia' : `Limite de ${limite} ${limite === 1 ? 'cartão' : 'cartões'}`}
+    >
+      {total}/{limite}
+    </span>
+  )
+}
+
+export default function Coluna({ coluna, quantidade, ocupacao, arrastado, criando, filtrando, onAlternarCriacao, formulario, festa = 0, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: coluna.id })
   const vemDeOutraColuna = arrastado && arrastado.coluna !== coluna.id
   const alvo = isOver && vemDeOutraColuna
+  const recusa = alvo && ocupacao?.cheia
   const podeCriar = coluna.id === 'A_FAZER'
 
   return (
     <section
       ref={setNodeRef}
-      className={`coluna vidro${alvo ? ' coluna-alvo' : ''}`}
+      className={`coluna vidro${recusa ? ' coluna-recusa' : alvo ? ' coluna-alvo' : ''}`}
       aria-label={coluna.nome}
       style={{ '--cor-coluna': coluna.cor }}
     >
       <header className="coluna-topo">
         <span className="ponto" />
         <h2>{coluna.nome}</h2>
-        <span className="contador">{quantidade}</span>
+        <Contador quantidade={quantidade} ocupacao={ocupacao} />
         {podeCriar && (
           <button
             type="button"
@@ -59,7 +75,13 @@ export default function Coluna({ coluna, quantidade, arrastado, criando, filtran
       <div className="coluna-lista">
         {formulario}
         {children}
-        {alvo && <div className="solte-aqui">Solte para mover para {coluna.nome}</div>}
+        {recusa ? (
+          <div className="solte-aqui solte-recusado">
+            Coluna cheia ({ocupacao.total}/{ocupacao.limite})
+          </div>
+        ) : (
+          alvo && <div className="solte-aqui">Solte para mover para {coluna.nome}</div>
+        )}
         {quantidade === 0 && !formulario && !alvo && (
           <p className="coluna-vazia">
             {vemDeOutraColuna

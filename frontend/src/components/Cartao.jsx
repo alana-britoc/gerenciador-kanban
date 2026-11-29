@@ -59,7 +59,7 @@ export function CartaoFlutuante({ cartao }) {
   )
 }
 
-export default function Cartao({ cartao, onAbrir, onMover, onRemover, onAdicionarExtra }) {
+export default function Cartao({ cartao, ocupacao, onAbrir, onMover, onRemover, onAdicionarExtra }) {
   const [menuAberto, setMenuAberto] = useState(false)
   const [editandoExtra, setEditandoExtra] = useState(false)
   const caixa = useRef(null)
@@ -129,17 +129,22 @@ export default function Cartao({ cartao, onAbrir, onMover, onRemover, onAdiciona
             </button>
             <hr />
             <p className="menu-titulo">Mover para</p>
-            {COLUNAS.filter((col) => col.id !== cartao.coluna).map((col) => (
-              <button
-                key={col.id}
-                type="button"
-                role="menuitem"
-                style={{ '--cor-coluna': col.cor }}
-                onClick={() => escolher(() => onMover(cartao.id, col.id))}
-              >
-                <span className="ponto" /> {col.nome}
-              </button>
-            ))}
+            {COLUNAS.filter((col) => col.id !== cartao.coluna).map((col) => {
+              const cheia = ocupacao?.[col.id]?.cheia
+              return (
+                <button
+                  key={col.id}
+                  type="button"
+                  role="menuitem"
+                  disabled={cheia}
+                  style={{ '--cor-coluna': col.cor }}
+                  onClick={() => escolher(() => onMover(cartao.id, col.id))}
+                >
+                  <span className="ponto" /> {col.nome}
+                  {cheia && <span className="menu-observacao">(cheia)</span>}
+                </button>
+              )
+            })}
             <hr />
             <button type="button" role="menuitem" onClick={() => escolher(() => setEditandoExtra(true))}>
               <Tag size={14} /> Adicionar extra
