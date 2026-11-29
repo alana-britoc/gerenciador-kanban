@@ -11,12 +11,23 @@ O objetivo é aplicar padrões do GoF, pelo menos um de cada tipo:
 | Estrutural | **Facade** | uma porta de entrada única para o quadro: os controllers falam só com o `QuadroFacade`, e o `GET /api/quadro` devolve a tela inteira numa chamada |
 | Comportamental | **Observer** | quando um cartão muda de coluna, o histórico, as notificações e os quadros abertos (por WebSocket) são avisados |
 
-Os detalhes e os diagramas de cada padrão estão em [`docs/padroes.md`](docs/padroes.md).
+A documentação dos padrões está em [`docs/padroes.md`](docs/padroes.md). Para cada padrão, ela traz o problema, a solução, o diagrama de classes e onde ele está no código. O roteiro para apresentar o projeto funcionando está em [`docs/demonstracao.md`](docs/demonstracao.md).
+
+## Funcionalidades
+
+- Criar cartões de três tipos: tarefa, bug e melhoria. Cada tipo tem um campo obrigatório próprio.
+- Pôr prazo, prioridade e etiquetas num cartão, ver os detalhes e editar os textos.
+- Arrastar os cartões entre as colunas, ou movê-los pelo menu do cartão.
+- Criar, renomear, reordenar e remover colunas, com limite de cartões opcional por coluna.
+- Buscar e filtrar cartões por tipo, prioridade e etiqueta.
+- Ver os cartões num calendário pelo prazo.
+- Acompanhar o histórico de movimentos e os cartões concluídos no painel de atividade.
+- Ver as mudanças em tempo real em todas as abas abertas.
 
 ## Tecnologias
 
-- **Back:** Java 21 com Spring Boot (API REST), Spring Data JPA e banco H2 salvo em arquivo
-- **Front:** React com Vite
+- **Back:** Java 21 com Spring Boot 4 (API REST e WebSocket), Spring Data JPA e banco H2 salvo em arquivo
+- **Front:** React 19 com Vite e dnd-kit (arrastar e soltar)
 
 ## Estrutura
 
@@ -24,26 +35,28 @@ Os detalhes e os diagramas de cada padrão estão em [`docs/padroes.md`](docs/pa
 gerenciador-kanban/
 ├── backend/                       # API em Spring Boot
 │   └── src/main/java/br/com/kanban/
-│       ├── config/                # cartões de exemplo do banco vazio
+│       ├── config/                # colunas e cartões iniciais, migração, observers e WebSocket
 │       ├── controller/            # endpoints REST
-│       ├── domain/                # Cartao (entidade), Coluna, TipoCartao
+│       ├── domain/                # Cartao e Coluna (entidades), extras e tipos
 │       ├── repository/            # acesso ao banco (Spring Data JPA)
-│       ├── service/               # regras do quadro
+│       ├── service/               # regras dos cartões e das colunas
+│       ├── websocket/             # envio das mudanças para as abas abertas
 │       └── patterns/
 │           ├── criacional/        # Factory Method
 │           ├── estrutural/        # Decorator e Facade
 │           └── comportamental/    # Observer
 ├── frontend/                      # tela do quadro em React
 │   └── src/
-│       ├── api/                   # chamadas para o back
+│       ├── api/                   # chamadas para o back e WebSocket
 │       └── components/
 └── docs/
-    └── padroes.md
+    ├── padroes.md                 # padrões, diagramas e onde estão no código
+    └── demonstracao.md            # roteiro da apresentação
 ```
 
 ## Como rodar
 
-Precisa do **JDK 21** e do **Node.js 20** ou mais novo.
+Precisa do **JDK 21** e do **Node.js 20.19** ou mais novo (o Vite não roda em versões anteriores do Node 20). O Maven não precisa ser instalado, porque o projeto usa o `mvnw`.
 
 **Back** (sobe em http://localhost:8080):
 
@@ -69,6 +82,14 @@ Os dados ficam em `backend/data/` (banco H2 embutido, não precisa instalar nada
 ```bash
 cd backend
 ./mvnw test
+```
+
+**Verificação do front** (lint e build de produção):
+
+```bash
+cd frontend
+npm run lint
+npm run build
 ```
 
 ## API
