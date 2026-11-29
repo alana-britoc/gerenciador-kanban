@@ -6,13 +6,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
-import br.com.kanban.domain.Coluna;
+import br.com.kanban.repository.ColunaRepository;
 import br.com.kanban.domain.Extras;
 import br.com.kanban.domain.Prioridade;
 import br.com.kanban.domain.TipoCartao;
@@ -20,8 +21,25 @@ import br.com.kanban.patterns.estrutural.ItemQuadro;
 import br.com.kanban.patterns.estrutural.TipoExtra;
 
 @DataJpaTest
-@Import(CartaoService.class)
+@Import({CartaoService.class, ColunaService.class})
 class CartaoServiceTest {
+
+    @Autowired
+    private ColunaService colunaService;
+
+    // no @DataJpaTest o ApplicationRunner não roda, então as colunas são criadas aqui
+    @BeforeEach
+    void criarColunas() {
+        colunaService.criarColunasIniciais();
+    }
+
+    @Autowired
+    private ColunaRepository colunaRepositorio;
+
+    /** Id da coluna pelo nome; as colunas iniciais são "A fazer", "Fazendo" e "Feito". */
+    private long coluna(String nome) {
+        return colunaRepositorio.findByNomeIgnoreCase(nome).orElseThrow().getId();
+    }
 
     @Autowired
     private CartaoService service;
@@ -38,13 +56,13 @@ class CartaoServiceTest {
     @Test
     void cartaoNovoComecaEmAFazer() {
         ItemQuadro c = service.criar(TipoCartao.TAREFA, "teste", "", "Concluído");
-        assertEquals(Coluna.A_FAZER, c.getColuna());
+        assertEquals(coluna("A fazer"), c.getColunaId());
     }
 
     @Test
     void moverTrocaAColuna() {
         ItemQuadro c = service.criar(TipoCartao.BUG, "teste", "", "Abrir o quadro");
-        assertEquals(Coluna.FAZENDO, service.mover(c.getId(), Coluna.FAZENDO).getColuna());
+        assertEquals(coluna("Fazendo"), service.mover(c.getId(), coluna("Fazendo")).getColunaId());
     }
 
     @Test
@@ -69,10 +87,10 @@ class CartaoServiceTest {
 
         service.adicionarExtra(c.getId(), TipoExtra.PRIORIDADE, "ALTA");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "front");
-        service.mover(c.getId(), Coluna.FAZENDO);
+        service.mover(c.getId(), coluna("Fazendo"));
 
         ItemQuadro item = service.item(c.getId());
-        assertEquals(Coluna.FAZENDO, item.getColuna());
+        assertEquals(coluna("Fazendo"), item.getColunaId());
         assertEquals(Prioridade.ALTA, item.getExtras().prioridade());
         assertEquals(List.of("front"), item.getExtras().etiquetas());
 
@@ -98,8 +116,8 @@ class CartaoServiceTest {
 
         service.adicionarExtra(bug.getId(), TipoExtra.PRIORIDADE, "BAIXA");
         assertEquals(Prioridade.BAIXA, service.item(bug.getId()).getExtras().prioridade());
-        service.mover(bug.getId(), Coluna.FAZENDO);
-        assertEquals(Coluna.FAZENDO, service.item(bug.getId()).getColuna());
+        service.mover(bug.getId(), coluna("Fazendo"));
+        assertEquals(coluna("Fazendo"), service.item(bug.getId()).getColunaId());
     }
 
     @Test
@@ -109,13 +127,13 @@ class CartaoServiceTest {
         service.adicionarExtra(c.getId(), TipoExtra.PRIORIDADE, "BAIXA");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "back");
         service.adicionarExtra(c.getId(), TipoExtra.PRIORIDADE, "MEDIA");
-        service.mover(c.getId(), Coluna.FEITO);
+        service.mover(c.getId(), coluna("Feito"));
         recarregarDoBanco();
 
         ItemQuadro lido = service.item(c.getId());
         assertEquals("Persistir", lido.getTitulo());
         assertEquals("Dados voltam", lido.getDetalhe());
-        assertEquals(Coluna.FEITO, lido.getColuna());
+        assertEquals(coluna("Feito"), lido.getColunaId());
         // a ordem salva é respeitada: a prioridade aplicada por último vale
         assertEquals(new Extras(LocalDate.of(2026, 12, 1), Prioridade.MEDIA, List.of("back")), lido.getExtras());
     }
@@ -132,7 +150,7 @@ class CartaoServiceTest {
     void editarTrocaOsTextosEMantemTipoColunaEExtras() {
         ItemQuadro c = service.criar(TipoCartao.TAREFA, "Antigo", "Descrição antiga", "Critério antigo");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "front");
-        service.mover(c.getId(), Coluna.FAZENDO);
+        service.mover(c.getId(), coluna("Fazendo"));
 
         service.editar(c.getId(), "  Novo título ", " ", " Critério novo ");
         recarregarDoBanco();
@@ -142,7 +160,7 @@ class CartaoServiceTest {
         assertEquals("", lido.getDescricao());
         assertEquals("Critério novo", lido.getDetalhe());
         assertEquals(TipoCartao.TAREFA, lido.getTipo());
-        assertEquals(Coluna.FAZENDO, lido.getColuna());
+        assertEquals(coluna("Fazendo"), lido.getColunaId());
         assertEquals(List.of("front"), lido.getExtras().etiquetas());
     }
 

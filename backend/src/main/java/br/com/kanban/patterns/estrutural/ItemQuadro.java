@@ -1,6 +1,5 @@
 package br.com.kanban.patterns.estrutural;
 
-import br.com.kanban.domain.Coluna;
 import br.com.kanban.domain.Extras;
 import br.com.kanban.domain.TipoCartao;
 
@@ -16,7 +15,7 @@ public interface ItemQuadro {
 
     String getDetalhe();
 
-    Coluna getColuna();
+    long getColunaId();
 
     Extras getExtras();
 }

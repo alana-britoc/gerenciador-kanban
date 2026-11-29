@@ -6,8 +6,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.springframework.stereotype.Component;
 
-import br.com.kanban.domain.Coluna;
-
 @Component
 public class NotificacaoObserver implements ObservadorCartao {
 
@@ -17,10 +15,10 @@ public class NotificacaoObserver implements ObservadorCartao {
 
     @Override
     public void aoMoverCartao(MovimentoCartaoEvento evento) {
-        if (evento.colunaDestino() == Coluna.FEITO) {
+        if (evento.colunaDestino().conclusao()) {
             notificacoes.add(new Notificacao(
                     evento.cartao().getId(),
-                    "Cartão \"" + evento.cartao().getTitulo() + "\" chegou em Feito",
+                    "Cartão \"" + evento.cartao().getTitulo() + "\" chegou em " + evento.colunaDestino().nome(),
                     evento.horario()));
         }
     }

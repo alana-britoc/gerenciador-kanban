@@ -1,18 +1,15 @@
 package br.com.kanban.controller;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import br.com.kanban.domain.Cartao;
-import br.com.kanban.domain.Coluna;
 import br.com.kanban.domain.TipoCartao;
 import br.com.kanban.patterns.estrutural.ItemQuadro;
 import br.com.kanban.patterns.estrutural.TipoExtra;
 import br.com.kanban.service.CartaoService;
-import br.com.kanban.service.ColunaCheiaException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -37,7 +34,7 @@ public class CartaoController {
                                @Size(max = Cartao.TAMANHO_TEXTO) String descricao,
                                @NotBlank @Size(max = Cartao.TAMANHO_TEXTO) String detalhe) {}
 
-    public record Movimento(@NotNull Coluna coluna) {}
+    public record Movimento(@NotNull Long colunaId) {}
 
     public record NovoExtra(@NotNull TipoExtra tipo,
                             @NotBlank @Size(max = Cartao.TAMANHO_TITULO) String valor) {}
@@ -55,7 +52,7 @@ public class CartaoController {
 
     @PatchMapping("/{id}/coluna")
     public ItemQuadro mover(@PathVariable long id, @Valid @RequestBody Movimento movimento) {
-        service.mover(id, movimento.coluna());
+        service.mover(id, movimento.colunaId());
         return service.item(id);
     }
 
@@ -79,23 +76,5 @@ public class CartaoController {
     public ItemQuadro removerExtra(@PathVariable long id, @PathVariable TipoExtra tipo,
                                    @RequestParam(required = false) String valor) {
         return service.removerExtra(id, tipo, valor);
-    }
-
-    @ExceptionHandler(NoSuchElementException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public String naoEncontrado(NoSuchElementException e) {
-        return e.getMessage();
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public String invalido(IllegalArgumentException e) {
-        return e.getMessage();
-    }
-
-    @ExceptionHandler(ColunaCheiaException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public String colunaCheia(ColunaCheiaException e) {
-        return e.getMessage();
     }
 }

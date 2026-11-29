@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
 import br.com.kanban.domain.Cartao;
-import br.com.kanban.domain.Coluna;
 import br.com.kanban.domain.Prioridade;
 import br.com.kanban.domain.TipoCartao;
 import br.com.kanban.patterns.estrutural.ItemQuadro;
@@ -19,7 +18,6 @@ class CartaoFactoryTest {
         assertEquals(TipoCartao.TAREFA, cartao.getTipo());
         assertEquals("API responde", cartao.getDetalhe());
         assertEquals("Descrição", cartao.getDescricao());
-        assertEquals(Coluna.A_FAZER, cartao.getColuna());
         assertSame(cartao, factory.decorarInicialmente(cartao));
         assertThrows(IllegalArgumentException.class, () -> factory.criar("Configurar", "", " "));
     }
@@ -33,7 +31,6 @@ class CartaoFactoryTest {
         ItemQuadro item = factory.decorarInicialmente(cartao);
         assertEquals(Prioridade.ALTA, item.getExtras().prioridade());
         assertEquals(cartao.getId(), item.getId());
-        assertEquals(Coluna.A_FAZER, item.getColuna());
         assertThrows(IllegalArgumentException.class, () -> factory.criar("Erro", "", null));
     }
 

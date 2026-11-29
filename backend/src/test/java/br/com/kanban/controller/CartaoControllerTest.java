@@ -14,11 +14,21 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.kanban.repository.ColunaRepository;
+
 // sobe a aplicação com o banco em memória dos testes; cada teste desfaz o que gravou
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 class CartaoControllerTest {
+
+    @Autowired
+    private ColunaRepository colunaRepositorio;
+
+    /** Id da coluna pelo nome; as colunas iniciais são "A fazer", "Fazendo" e "Feito". */
+    private long coluna(String nome) {
+        return colunaRepositorio.findByNomeIgnoreCase(nome).orElseThrow().getId();
+    }
 
     @Autowired
     private MockMvc mvc;
@@ -38,9 +48,9 @@ class CartaoControllerTest {
 
         mvc.perform(patch("/api/cartoes/1/coluna")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"coluna\":\"FAZENDO\"}"))
+                        .content("{\"colunaId\":" + coluna("Fazendo") + "}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.coluna").value("FAZENDO"))
+                .andExpect(jsonPath("$.colunaId").value(coluna("Fazendo")))
                 .andExpect(jsonPath("$.extras.prazo").value("2026-12-01"))
                 .andExpect(jsonPath("$.extras.prioridade").value("ALTA"))
                 .andExpect(jsonPath("$.extras.etiquetas[0]").value("front"));

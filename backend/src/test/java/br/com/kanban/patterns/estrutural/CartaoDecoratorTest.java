@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.kanban.domain.Cartao;
 import br.com.kanban.domain.Coluna;
@@ -43,8 +44,10 @@ class CartaoDecoratorTest {
         assertEquals("Login falha", item.getTitulo());
         assertEquals("Abrir a tela de login", item.getDetalhe());
 
-        cartao.setColuna(Coluna.FEITO);
-        assertEquals(Coluna.FEITO, item.getColuna());
+        Coluna feito = new Coluna("Feito", 2, true, null);
+        ReflectionTestUtils.setField(feito, "id", 3L);
+        cartao.setColuna(feito);
+        assertEquals(3, item.getColunaId());
     }
 
     @Test

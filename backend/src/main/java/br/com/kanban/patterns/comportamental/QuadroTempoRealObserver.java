@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Component;
 
-import br.com.kanban.domain.Coluna;
 import br.com.kanban.websocket.QuadroWebSocketHandler;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,7 +18,7 @@ public class QuadroTempoRealObserver implements ObservadorCartao {
     public static final String CARTAO_MOVIDO = "CARTAO_MOVIDO";
 
     /** O que vai pelo WebSocket: só o necessário para o front saber o que mudou. */
-    public record Mensagem(String evento, long cartaoId, Coluna origem, Coluna destino, LocalDateTime horario) {}
+    public record Mensagem(String evento, long cartaoId, long origemId, long destinoId, LocalDateTime horario) {}
 
     private final QuadroWebSocketHandler websocket;
     private final JsonMapper json;
@@ -32,6 +31,6 @@ public class QuadroTempoRealObserver implements ObservadorCartao {
     @Override
     public void aoMoverCartao(MovimentoCartaoEvento evento) {
         websocket.enviarATodos(json.writeValueAsString(new Mensagem(CARTAO_MOVIDO, evento.cartao().getId(),
-                evento.colunaOrigem(), evento.colunaDestino(), evento.horario())));
+                evento.colunaOrigem().id(), evento.colunaDestino().id(), evento.horario())));
     }
 }
