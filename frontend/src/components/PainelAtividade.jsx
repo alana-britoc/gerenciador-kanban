@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, CircleCheck, History, X } from 'lucide-react'
-import { COLUNAS } from '../colunas'
+import { useColunas } from '../colunas'
 
 const MAXIMO_NO_HISTORICO = 20
 const relativo = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
 
-const colunaDe = (id) => COLUNAS.find((c) => c.id === id) ?? { nome: id, cor: 'var(--claro)' }
 
 function haQuantoTempo(horario, agora) {
   const segundos = Math.round((new Date(horario).getTime() - agora) / 1000)
@@ -27,6 +26,7 @@ function Item({ cartaoId, existe, onAbrir, children }) {
 }
 
 export default function PainelAtividade({ historico, notificacoes, existe, onAbrir, onFechar }) {
+  const { colunaDe } = useColunas()
   const [agora, setAgora] = useState(() => Date.now())
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export default function PainelAtividade({ historico, notificacoes, existe, onAbr
           <span className="contador">{concluidos.length}</span>
         </h3>
         {concluidos.length === 0 ? (
-          <p className="painel-vazio">Nenhum cartão chegou em Feito ainda</p>
+          <p className="painel-vazio">Nenhum cartão foi concluído ainda</p>
         ) : (
           <ul className="atividade-lista">
             {concluidos.map((n, i) => (
@@ -77,8 +77,9 @@ export default function PainelAtividade({ historico, notificacoes, existe, onAbr
         ) : (
           <ul className="atividade-lista">
             {movimentos.map((m, i) => {
-              const origem = colunaDe(m.origem)
-              const destino = colunaDe(m.destino)
+              // o nome vem do registro, como era no momento do movimento; a cor, da coluna atual
+              const origem = { nome: m.origemNome, cor: colunaDe(m.origemId).cor }
+              const destino = { nome: m.destinoNome, cor: colunaDe(m.destinoId).cor }
               return (
                 <li key={`${m.horario}-${i}`}>
                   <Item cartaoId={m.cartaoId} existe={existe} onAbrir={onAbrir}>

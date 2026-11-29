@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Flag, Plus, RotateCcw, Tag, Trash2, X } from 'lucide-react'
-import { COLUNAS } from '../colunas'
+import { useColunas } from '../colunas'
 import { TIPOS } from '../tipos'
 import NovoExtra from './NovoExtra'
 import Seletor from './Seletor'
@@ -13,6 +13,7 @@ function formatarData(iso) {
 }
 
 export default function DetalhesCartao({ cartao, ocupacao, onFechar, onSalvar, onMover, onAdicionarExtra, onRemoverExtra, onRemover }) {
+  const { colunas, estaConcluido } = useColunas()
   const dialogo = useRef(null)
   const [titulo, setTitulo] = useState(cartao.titulo)
   const [descricao, setDescricao] = useState(cartao.descricao ?? '')
@@ -31,7 +32,7 @@ export default function DetalhesCartao({ cartao, ocupacao, onFechar, onSalvar, o
   const tipo = TIPOS[cartao.tipo]
   const { Icone } = tipo
   const { prazo, prioridade, etiquetas = [] } = cartao.extras ?? {}
-  const vencido = prazo && cartao.coluna !== 'FEITO' && prazo < hoje
+  const vencido = prazo && !estaConcluido(cartao) && prazo < hoje
   const alterado =
     titulo.trim() !== cartao.titulo || descricao.trim() !== (cartao.descricao ?? '') || detalhe.trim() !== cartao.detalhe
 
@@ -147,12 +148,12 @@ export default function DetalhesCartao({ cartao, ocupacao, onFechar, onSalvar, o
           <h3 id="detalhes-coluna">Coluna</h3>
           <Seletor
             rotulo="Coluna do cartão"
-            opcoes={COLUNAS.map((c) => {
-              const cheia = c.id !== cartao.coluna && ocupacao?.[c.id]?.cheia
+            opcoes={colunas.map((c) => {
+              const cheia = c.id !== cartao.colunaId && ocupacao?.[c.id]?.cheia
               return { valor: c.id, nome: cheia ? `${c.nome} (cheia)` : c.nome, desabilitada: cheia, dica: cheia ? 'Coluna cheia' : undefined }
             })}
-            valor={cartao.coluna}
-            onMudar={(coluna) => coluna !== cartao.coluna && onMover(cartao.id, coluna)}
+            valor={cartao.colunaId}
+            onMudar={(colunaId) => colunaId !== cartao.colunaId && onMover(cartao.id, colunaId)}
           />
         </section>
 

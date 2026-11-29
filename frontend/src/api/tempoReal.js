@@ -27,7 +27,7 @@ export function escutarQuadro(aoMudar) {
       } catch {
         return
       }
-      if (evento.evento === 'CARTAO_MOVIDO') aoMudar(evento)
+      if (evento.evento === 'CARTAO_MOVIDO' || evento.evento === 'COLUNAS_ALTERADAS') aoMudar(evento)
     }
     ws.onclose = () => {
       if (encerrado) return

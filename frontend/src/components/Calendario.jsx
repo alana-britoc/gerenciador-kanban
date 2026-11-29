@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react'
 import { CalendarOff, ChevronLeft, ChevronRight } from 'lucide-react'
-import { COLUNAS } from '../colunas'
+import { useColunas } from '../colunas'
 
 const DIAS_DA_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 const doisDigitos = (n) => String(n).padStart(2, '0')
 const paraIso = (data) => `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`
-const colunaDe = (id) => COLUNAS.find((c) => c.id === id) ?? { nome: id, cor: 'var(--claro)' }
-const ordemDaColuna = (id) => COLUNAS.findIndex((c) => c.id === id)
 
 function primeiroDoMes(data) {
   return new Date(data.getFullYear(), data.getMonth(), 1)
@@ -31,12 +29,13 @@ function formatarDia(iso) {
   return new Date(ano, mes - 1, dia).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })
 }
 
-const estaVencido = (cartao, hoje) => cartao.coluna !== 'FEITO' && cartao.extras.prazo < hoje
+const estaVencido = (cartao, hoje, concluido) => !concluido && cartao.extras.prazo < hoje
 
 function Evento({ cartao, hoje, onAbrir }) {
-  const coluna = colunaDe(cartao.coluna)
-  const feito = cartao.coluna === 'FEITO'
-  const vencido = estaVencido(cartao, hoje)
+  const { colunaDe } = useColunas()
+  const coluna = colunaDe(cartao.colunaId)
+  const feito = coluna.conclusao
+  const vencido = estaVencido(cartao, hoje, feito)
   const classes = ['evento']
   if (vencido) classes.push('evento-vencido')
   if (feito) classes.push('evento-feito')
@@ -56,26 +55,28 @@ function Evento({ cartao, hoje, onAbrir }) {
 }
 
 export default function Calendario({ cartoes, onAbrir }) {
+  const { colunas, colunaDe, estaConcluido } = useColunas()
   const [hoje] = useState(() => paraIso(new Date()))
   const [mes, setMes] = useState(() => primeiroDoMes(new Date()))
 
   const porDia = useMemo(() => {
+    const ordem = (id) => colunas.findIndex((c) => c.id === id)
     const mapa = new Map()
     const comPrazo = cartoes
       .filter((c) => c.extras?.prazo)
-      .sort((a, b) => ordemDaColuna(a.coluna) - ordemDaColuna(b.coluna) || a.titulo.localeCompare(b.titulo))
+      .sort((a, b) => ordem(a.colunaId) - ordem(b.colunaId) || a.titulo.localeCompare(b.titulo))
     for (const cartao of comPrazo) {
       const lista = mapa.get(cartao.extras.prazo) ?? []
       lista.push(cartao)
       mapa.set(cartao.extras.prazo, lista)
     }
     return mapa
-  }, [cartoes])
+  }, [cartoes, colunas])
 
   const semPrazo = cartoes.filter((c) => !c.extras?.prazo)
   const prefixoDoMes = paraIso(mes).slice(0, 7)
   const diasComCartoes = [...porDia.keys()].filter((dia) => dia.startsWith(prefixoDoMes)).sort()
-  const vencidos = cartoes.filter((c) => c.extras?.prazo && estaVencido(c, hoje)).length
+  const vencidos = cartoes.filter((c) => c.extras?.prazo && estaVencido(c, hoje, estaConcluido(c))).length
 
   const mudarMes = (delta) => setMes((atual) => new Date(atual.getFullYear(), atual.getMonth() + delta, 1))
 
@@ -124,7 +125,7 @@ export default function Calendario({ cartoes, onAbrir }) {
                               <span
                                 key={c.id}
                                 className="ponto"
-                                style={{ '--cor-coluna': estaVencido(c, hoje) ? 'var(--perigo)' : colunaDe(c.coluna).cor }}
+                                style={{ '--cor-coluna': estaVencido(c, hoje, estaConcluido(c)) ? 'var(--perigo)' : colunaDe(c.colunaId).cor }}
                               />
                             ))}
                           </span>
@@ -158,7 +159,7 @@ export default function Calendario({ cartoes, onAbrir }) {
         <section className="painel vidro" aria-label="Legenda">
           <h2>Legenda</h2>
           <ul className="legenda">
-            {COLUNAS.map((c) => (
+            {colunas.map((c) => (
               <li key={c.id} style={{ '--cor-coluna': c.cor }}><span className="ponto" /> {c.nome}</li>
             ))}
             <li className="legenda-vencido"><span className="ponto" /> Prazo vencido{vencidos > 0 && ` (${vencidos})`}</li>
@@ -175,7 +176,7 @@ export default function Calendario({ cartoes, onAbrir }) {
           ) : (
             <ul className="sem-prazo">
               {semPrazo.map((c) => {
-                const coluna = colunaDe(c.coluna)
+                const coluna = colunaDe(c.colunaId)
                 return (
                   <li key={c.id}>
                     <button type="button" style={{ '--cor-coluna': coluna.cor }} onClick={() => onAbrir(c.id)}>

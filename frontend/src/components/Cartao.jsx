@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { Ellipsis, Flag, PanelRightOpen, Tag, Trash2 } from 'lucide-react'
-import { COLUNAS } from '../colunas'
+import { useColunas } from '../colunas'
 import { TIPOS } from '../tipos'
 import ExtrasCartao from './ExtrasCartao'
 import NovoExtra from './NovoExtra'
@@ -11,6 +11,7 @@ const PRIORIDADES = { ALTA: 'Alta', MEDIA: 'Média', BAIXA: 'Baixa' }
 const ELEMENTOS_INTERATIVOS = 'button, a, input, textarea, select, form, [role="menu"]'
 
 function CorpoCartao({ cartao, onAbrir, children }) {
+  const { estaConcluido } = useColunas()
   const { nome, Icone, detalhe } = TIPOS[cartao.tipo]
   const prioridade = cartao.extras?.prioridade
   return (
@@ -45,7 +46,7 @@ function CorpoCartao({ cartao, onAbrir, children }) {
 
       {children}
 
-      <ExtrasCartao id={cartao.id} extras={cartao.extras} coluna={cartao.coluna} />
+      <ExtrasCartao id={cartao.id} extras={cartao.extras} concluido={estaConcluido(cartao)} />
     </>
   )
 }
@@ -60,6 +61,7 @@ export function CartaoFlutuante({ cartao }) {
 }
 
 export default function Cartao({ cartao, ocupacao, onAbrir, onMover, onRemover, onAdicionarExtra }) {
+  const { colunas } = useColunas()
   const [menuAberto, setMenuAberto] = useState(false)
   const [editandoExtra, setEditandoExtra] = useState(false)
   const caixa = useRef(null)
@@ -129,7 +131,7 @@ export default function Cartao({ cartao, ocupacao, onAbrir, onMover, onRemover, 
             </button>
             <hr />
             <p className="menu-titulo">Mover para</p>
-            {COLUNAS.filter((col) => col.id !== cartao.coluna).map((col) => {
+            {colunas.filter((col) => col.id !== cartao.colunaId).map((col) => {
               const cheia = ocupacao?.[col.id]?.cheia
               return (
                 <button
