@@ -1,5 +1,8 @@
 package br.com.kanban.repository;
 
+import java.util.List;
+
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -13,7 +16,14 @@ public interface CartaoRepository extends JpaRepository<Cartao, Long> {
 
     long countByColuna(Coluna coluna);
 
+    /** Quantos cartões do quadro estão na coluna: o limite da coluna vale por quadro. */
+    long countByColunaAndQuadro(Coluna coluna, Quadro quadro);
+
+    long countByColunaAndQuadroId(Coluna coluna, long quadroId);
+
     long countByQuadro(Quadro quadro);
+
+    List<Cartao> findByQuadroId(long quadroId, Sort sort);
 
     void deleteByQuadro(Quadro quadro);
 

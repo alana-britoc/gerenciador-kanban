@@ -1,4 +1,5 @@
 package br.com.kanban.service;
+import br.com.kanban.service.QuadroService;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,8 +22,15 @@ import br.com.kanban.patterns.estrutural.ItemQuadro;
 import br.com.kanban.patterns.estrutural.TipoExtra;
 
 @DataJpaTest
-@Import({CartaoService.class, ColunaService.class})
+@Import({CartaoService.class, ColunaService.class, QuadroService.class})
 class CartaoServiceTest {
+
+    @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
 
     @Autowired
     private ColunaService colunaService;
@@ -55,35 +63,35 @@ class CartaoServiceTest {
 
     @Test
     void cartaoNovoComecaEmAFazer() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "teste", "", "Concluído");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "teste", "", "Concluído");
         assertEquals(coluna("A fazer"), c.getColunaId());
     }
 
     @Test
     void moverTrocaAColuna() {
-        ItemQuadro c = service.criar(TipoCartao.BUG, "teste", "", "Abrir o quadro");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.BUG, "teste", "", "Abrir o quadro");
         assertEquals(coluna("Fazendo"), service.mover(c.getId(), coluna("Fazendo")).getColunaId());
     }
 
     @Test
     void criarDelegaAsRegrasEListarRemoverContinuamFuncionando() {
-        int quantidade = service.listar().size();
+        int quantidade = service.listar(quadroId()).size();
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.criar(TipoCartao.MELHORIA, "Busca", "", " "));
-        assertEquals(quantidade, service.listar().size());
+                () -> service.criar(quadroId(), TipoCartao.MELHORIA, "Busca", "", " "));
+        assertEquals(quantidade, service.listar(quadroId()).size());
 
-        ItemQuadro cartao = service.criar(TipoCartao.MELHORIA, "Busca", "", "Facilita encontrar cartões");
+        ItemQuadro cartao = service.criar(quadroId(), TipoCartao.MELHORIA, "Busca", "", "Facilita encontrar cartões");
         assertEquals(TipoCartao.MELHORIA, cartao.getTipo());
         assertEquals("Facilita encontrar cartões", cartao.getDetalhe());
-        assertEquals(quantidade + 1, service.listar().size());
+        assertEquals(quantidade + 1, service.listar(quadroId()).size());
         service.remover(cartao.getId());
-        assertEquals(quantidade, service.listar().size());
+        assertEquals(quantidade, service.listar(quadroId()).size());
     }
 
     @Test
     void extrasSeMantemAoMoverEAparecemNaListagem() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
         service.adicionarExtra(c.getId(), TipoExtra.PRIORIDADE, "ALTA");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "front");
@@ -94,7 +102,7 @@ class CartaoServiceTest {
         assertEquals(Prioridade.ALTA, item.getExtras().prioridade());
         assertEquals(List.of("front"), item.getExtras().etiquetas());
 
-        ItemQuadro listado = service.listar().stream()
+        ItemQuadro listado = service.listar(quadroId()).stream()
                 .filter(i -> i.getId() == c.getId()).findFirst().orElseThrow();
         assertEquals(item.getExtras(), listado.getExtras());
     }
@@ -107,11 +115,11 @@ class CartaoServiceTest {
 
     @Test
     void bugNasceComPrioridadeAltaEPermiteSubstituir() {
-        ItemQuadro bug = service.criar(TipoCartao.BUG, "Falha", "", "Abrir o quadro");
+        ItemQuadro bug = service.criar(quadroId(), TipoCartao.BUG, "Falha", "", "Abrir o quadro");
 
         assertEquals(Prioridade.ALTA, bug.getExtras().prioridade());
         assertEquals(Prioridade.ALTA, service.item(bug.getId()).getExtras().prioridade());
-        assertEquals(Prioridade.ALTA, service.listar().stream()
+        assertEquals(Prioridade.ALTA, service.listar(quadroId()).stream()
                 .filter(item -> item.getId() == bug.getId()).findFirst().orElseThrow().getExtras().prioridade());
 
         service.adicionarExtra(bug.getId(), TipoExtra.PRIORIDADE, "BAIXA");
@@ -122,7 +130,7 @@ class CartaoServiceTest {
 
     @Test
     void cartaoEExtrasSaoLidosDoBanco() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Persistir", "Descrição", "Dados voltam");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Persistir", "Descrição", "Dados voltam");
         service.adicionarExtra(c.getId(), TipoExtra.PRAZO, "2026-12-01");
         service.adicionarExtra(c.getId(), TipoExtra.PRIORIDADE, "BAIXA");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "back");
@@ -140,7 +148,7 @@ class CartaoServiceTest {
 
     @Test
     void bugLidoDoBancoMantemPrioridadeInicial() {
-        ItemQuadro bug = service.criar(TipoCartao.BUG, "Falha", "", "Abrir o quadro");
+        ItemQuadro bug = service.criar(quadroId(), TipoCartao.BUG, "Falha", "", "Abrir o quadro");
         recarregarDoBanco();
 
         assertEquals(Prioridade.ALTA, service.item(bug.getId()).getExtras().prioridade());
@@ -148,7 +156,7 @@ class CartaoServiceTest {
 
     @Test
     void editarTrocaOsTextosEMantemTipoColunaEExtras() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Antigo", "Descrição antiga", "Critério antigo");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Antigo", "Descrição antiga", "Critério antigo");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "front");
         service.mover(c.getId(), coluna("Fazendo"));
 
@@ -166,7 +174,7 @@ class CartaoServiceTest {
 
     @Test
     void removerPrazoEEtiquetaTiraSoOExtraPedido() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
         service.adicionarExtra(c.getId(), TipoExtra.PRAZO, "2026-12-01");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "front");
         service.adicionarExtra(c.getId(), TipoExtra.ETIQUETA, "urgente");
@@ -181,7 +189,7 @@ class CartaoServiceTest {
 
     @Test
     void removerPrioridadeDeBugVoltaParaAPrioridadeInicial() {
-        ItemQuadro bug = service.criar(TipoCartao.BUG, "Falha", "", "Abrir o quadro");
+        ItemQuadro bug = service.criar(quadroId(), TipoCartao.BUG, "Falha", "", "Abrir o quadro");
         service.adicionarExtra(bug.getId(), TipoExtra.PRIORIDADE, "BAIXA");
 
         ItemQuadro item = service.removerExtra(bug.getId(), TipoExtra.PRIORIDADE, null);
@@ -191,7 +199,7 @@ class CartaoServiceTest {
 
     @Test
     void removerExtraQueNaoExisteFalha() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
         assertThrows(NoSuchElementException.class, () -> service.removerExtra(c.getId(), TipoExtra.PRAZO, null));
         assertThrows(NoSuchElementException.class, () -> service.removerExtra(c.getId(), TipoExtra.ETIQUETA, "front"));
@@ -200,7 +208,7 @@ class CartaoServiceTest {
 
     @Test
     void extraInvalidoNaoESalvo() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.adicionarExtra(c.getId(), TipoExtra.PRAZO, "amanha"));

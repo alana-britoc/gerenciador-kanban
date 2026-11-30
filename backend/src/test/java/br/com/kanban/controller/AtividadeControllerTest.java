@@ -1,4 +1,5 @@
 package br.com.kanban.controller;
+import br.com.kanban.service.QuadroService;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -23,6 +24,13 @@ import br.com.kanban.service.CartaoService;
 class AtividadeControllerTest {
 
     @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
+
+    @Autowired
     private ColunaRepository colunaRepositorio;
 
     /** Id da coluna pelo nome; as colunas iniciais são "A fazer", "Fazendo" e "Feito". */
@@ -38,7 +46,7 @@ class AtividadeControllerTest {
 
     @Test
     void moverParaFeitoApareceNoHistoricoENasNotificacoes() throws Exception {
-        ItemQuadro cartao = service.criar(TipoCartao.TAREFA, "Painel de atividade", "", "Aparece no histórico");
+        ItemQuadro cartao = service.criar(quadroId(), TipoCartao.TAREFA, "Painel de atividade", "", "Aparece no histórico");
         long id = cartao.getId();
 
         mvc.perform(patch("/api/cartoes/" + id + "/coluna")

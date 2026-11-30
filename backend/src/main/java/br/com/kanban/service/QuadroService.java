@@ -34,6 +34,12 @@ public class QuadroService {
                 .orElseThrow(() -> new NoSuchElementException("quadro " + id + " não existe"));
     }
 
+    /** O primeiro quadro; se ainda não existe nenhum, cria o "Meu quadro". */
+    public Quadro padrao() {
+        return quadros.findFirstByOrderByIdAsc()
+                .orElseGet(() -> quadros.save(new Quadro(Quadro.NOME_PADRAO)));
+    }
+
     public QuadroResumo criar(String nome) {
         String limpo = nome == null ? "" : nome.trim();
         if (limpo.isEmpty()) {

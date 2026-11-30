@@ -23,7 +23,7 @@ import br.com.kanban.service.ColunaService.ResumoColuna;
 @Component
 public class QuadroFacade {
 
-    /** A tela inteira numa resposta só. */
+    /** A tela inteira de um quadro numa resposta só. */
     public record VisaoQuadro(
             List<ItemQuadro> cartoes,
             List<ResumoColuna> colunas,
@@ -43,21 +43,22 @@ public class QuadroFacade {
         this.notificacoes = notificacoes;
     }
 
-    // numa transação só, para os cartões e a contagem das colunas virem do mesmo momento
+    // numa transação só, para os cartões e a contagem das colunas virem do mesmo momento;
+    // cartões e contagem são do quadro pedido, histórico e notificações são de todos
     @Transactional(readOnly = true)
-    public VisaoQuadro visaoGeral() {
-        return new VisaoQuadro(cartoes.listar(), colunas.listar(), historico.registros(),
+    public VisaoQuadro visaoGeral(long quadroId) {
+        return new VisaoQuadro(cartoes.listar(quadroId), colunas.listar(quadroId), historico.registros(),
                 notificacoes.notificacoes());
     }
 
     // ---- cartões
 
-    public List<ItemQuadro> listarCartoes() {
-        return cartoes.listar();
+    public List<ItemQuadro> listarCartoes(long quadroId) {
+        return cartoes.listar(quadroId);
     }
 
-    public ItemQuadro criarCartao(TipoCartao tipo, String titulo, String descricao, String detalhe) {
-        return cartoes.criar(tipo, titulo, descricao, detalhe);
+    public ItemQuadro criarCartao(long quadroId, TipoCartao tipo, String titulo, String descricao, String detalhe) {
+        return cartoes.criar(quadroId, tipo, titulo, descricao, detalhe);
     }
 
     /** Move e devolve o cartão já decorado com os extras, que é o que a tela mostra. */

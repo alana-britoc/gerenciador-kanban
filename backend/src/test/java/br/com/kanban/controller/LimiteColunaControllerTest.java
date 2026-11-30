@@ -1,4 +1,5 @@
 package br.com.kanban.controller;
+import br.com.kanban.service.QuadroService;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -28,6 +29,13 @@ import br.com.kanban.service.CartaoService;
 class LimiteColunaControllerTest {
 
     @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
+
+    @Autowired
     private ColunaService colunaService;
 
     @Autowired
@@ -54,7 +62,7 @@ class LimiteColunaControllerTest {
     }
 
     private long novoCartao(String titulo) {
-        return service.criar(TipoCartao.TAREFA, titulo, "", "detalhe").getId();
+        return service.criar(quadroId(), TipoCartao.TAREFA, titulo, "", "detalhe").getId();
     }
 
     private ResultActions moverParaFazendo(long id) throws Exception {

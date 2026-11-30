@@ -1,4 +1,5 @@
 package br.com.kanban.controller;
+import br.com.kanban.service.QuadroService;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -23,6 +24,13 @@ import br.com.kanban.service.CartaoService;
 class QuadroControllerTest {
 
     @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
+
+    @Autowired
     private MockMvc mvc;
 
     @Autowired
@@ -37,14 +45,14 @@ class QuadroControllerTest {
 
     @Test
     void devolveATelaInteiraNumaChamadaSo() throws Exception {
-        long id = service.criar(TipoCartao.TAREFA, "Visão geral", "", "Aparece no quadro").getId();
+        long id = service.criar(quadroId(), TipoCartao.TAREFA, "Visão geral", "", "Aparece no quadro").getId();
         mvc.perform(patch("/api/cartoes/" + id + "/coluna")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"colunaId\":" + coluna("Feito") + "}"))
                 .andExpect(status().isOk());
 
         // o contexto é reaproveitado entre testes, então procura este cartão em vez de assumir posições
-        mvc.perform(get("/api/quadro"))
+        mvc.perform(get("/api/quadro").param("quadroId", String.valueOf(quadroId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cartoes[?(@.id == " + id + ")].colunaId").value(Matchers.contains((int) coluna("Feito"))))
                 .andExpect(jsonPath("$.colunas[?(@.nome == 'Feito')].quantidade").value(Matchers.contains(Matchers.greaterThanOrEqualTo(1))))
