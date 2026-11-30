@@ -13,6 +13,10 @@ public interface CartaoRepository extends JpaRepository<Cartao, Long> {
 
     long countByColuna(Coluna coluna);
 
+    long countByQuadro(Quadro quadro);
+
+    void deleteByQuadro(Quadro quadro);
+
     /** Usado na migração: cartões de antes dos quadros passam para o quadro informado. */
     @Modifying
     @Query("update Cartao c set c.quadro = :quadro where c.quadro is null")
