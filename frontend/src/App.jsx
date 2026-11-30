@@ -3,6 +3,7 @@ import { Bell, CalendarDays, CircleAlert, Columns3, SquareKanban, X } from 'luci
 import * as api from './api/cartoes'
 import * as colunasApi from './api/colunas'
 import * as quadroApi from './api/quadro'
+import * as quadrosApi from './api/quadros'
 import { escutarQuadro } from './api/tempoReal'
 import Avisos from './components/Avisos'
 import Calendario from './components/Calendario'
@@ -10,6 +11,7 @@ import DetalhesCartao from './components/DetalhesCartao'
 import Filtros from './components/Filtros'
 import PainelAtividade from './components/PainelAtividade'
 import Quadro from './components/Quadro'
+import SeletorQuadro from './components/SeletorQuadro'
 import { ColunasProvider, ocupacaoDasColunas, prepararColunas } from './colunas'
 import { FILTROS_VAZIOS, aplicarFiltros, temFiltro } from './filtros'
 import './App.css'
@@ -20,6 +22,7 @@ const VISOES = [
 ]
 
 const CHAVE_VISAO = 'kanban.visao'
+const CHAVE_QUADRO = 'kanban.quadro'
 
 const TELA_LARGA = '(min-width: 1100px)'
 const DURACAO_AVISO_MS = 6000
@@ -30,6 +33,14 @@ function visaoSalva() {
     return VISOES.some((v) => v.id === salva) ? salva : 'quadro'
   } catch {
     return 'quadro'
+  }
+}
+
+function quadroSalvo() {
+  try {
+    return Number(localStorage.getItem(CHAVE_QUADRO)) || null
+  } catch {
+    return null
   }
 }
 
@@ -50,9 +61,12 @@ export default function App() {
   const [festa, setFesta] = useState(0)
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS)
   const [colunas, setColunas] = useState([])
+  const [quadros, setQuadros] = useState([])
+  const [quadroId, setQuadroId] = useState(null)
   const notificacoesConhecidas = useRef(null)
   const painelAbertoAgora = useRef(painelAberto)
   const proximoAviso = useRef(1)
+  const quadroAtual = useRef(null)
   const visaoAtual = VISOES.find((v) => v.id === visao)
   const cartaoAberto = cartoes.find((c) => c.id === abertoId)
   const visiveis = aplicarFiltros(cartoes, filtros)
@@ -109,11 +123,27 @@ export default function App() {
     } catch {}
   }
 
-  const carregar = () =>
-    // uma chamada só: o GET /api/quadro (Facade) devolve cartões, colunas, histórico e notificações
-    quadroApi
-      .visaoGeral()
+  // o quadro atual fica numa ref também, para o WebSocket e as respostas atrasadas verem o valor de agora
+  function abrirQuadro(lista, desejado) {
+    const quadro = lista.find((q) => q.id === desejado) ?? lista[0]
+    quadroAtual.current = quadro.id
+    setQuadroId(quadro.id)
+    setCartoes([])
+    setAbertoId(null)
+    setFiltros(FILTROS_VAZIOS)
+    try {
+      localStorage.setItem(CHAVE_QUADRO, String(quadro.id))
+    } catch {}
+  }
+
+  const carregar = () => {
+    const id = quadroAtual.current
+    if (id === null) return Promise.resolve()
+    // uma chamada só: o GET /api/quadro (Facade) devolve cartões, colunas, histórico e notificações do quadro
+    return quadroApi
+      .visaoGeral(id)
       .then(({ cartoes: lista, colunas: resumoColunas, historico: movimentos, notificacoes: concluidos }) => {
+        if (id !== quadroAtual.current) return
         setCartoes(lista)
         setColunas(prepararColunas(resumoColunas))
         setHistorico(movimentos)
@@ -122,8 +152,18 @@ export default function App() {
         setErro(null)
       })
       .catch(() => setErro('Back fora do ar?'))
+  }
 
-  useEffect(() => { carregar() }, [])
+  useEffect(() => {
+    quadrosApi
+      .listar()
+      .then((lista) => {
+        setQuadros(lista)
+        abrirQuadro(lista, quadroSalvo())
+        return carregar()
+      })
+      .catch(() => setErro('Back fora do ar?'))
+  }, [])
 
   // quando um cartão muda de coluna em outra aba, recarrega o quadro
   useEffect(() => escutarQuadro(() => carregar()), [])
@@ -137,10 +177,45 @@ export default function App() {
         return false
       })
 
+  const criarCartao = (cartao) => api.criar({ ...cartao, quadroId: quadroAtual.current })
+
+  function trocarQuadro(id) {
+    abrirQuadro(quadros, id)
+    carregar()
+  }
+
+  async function criarQuadro(nome) {
+    try {
+      const novo = await quadrosApi.criar(nome)
+      const lista = await quadrosApi.listar()
+      setQuadros(lista)
+      abrirQuadro(lista, novo.id)
+      await carregar()
+      return true
+    } catch (e) {
+      setErro(e.message)
+      return false
+    }
+  }
+
+  async function removerQuadro() {
+    try {
+      await quadrosApi.remover(quadroAtual.current)
+      const lista = await quadrosApi.listar()
+      setQuadros(lista)
+      abrirQuadro(lista, null)
+      await carregar()
+      return true
+    } catch (e) {
+      setErro(e.message)
+      return false
+    }
+  }
+
   async function mover(id, colunaId) {
     setCartoes((atuais) => atuais.map((c) => (c.id === id ? { ...c, colunaId } : c)))
     const ok = await acao(api.mover)(id, colunaId)
-    if (!ok) api.listar().then(setCartoes).catch(() => {})
+    if (!ok) api.listar(quadroAtual.current).then(setCartoes).catch(() => {})
     return ok
   }
 
@@ -162,6 +237,16 @@ export default function App() {
             </div>
           </div>
           <div className="topo-acoes">
+            {quadroId !== null && (
+              <SeletorQuadro
+                quadros={quadros}
+                quadroId={quadroId}
+                totalCartoes={cartoes.length}
+                onEscolher={trocarQuadro}
+                onCriar={criarQuadro}
+                onRemover={removerQuadro}
+              />
+            )}
             <span className="topo-resumo">
               {cartoes.length} {cartoes.length === 1 ? 'cartão' : 'cartões'}
             </span>
@@ -225,7 +310,7 @@ export default function App() {
                 ocupacao={ocupacao}
                 onRecusar={setErro}
                 onAbrir={setAbertoId}
-                onCriar={acao(api.criar)}
+                onCriar={acao(criarCartao)}
                 onMover={mover}
                 onRemover={acao(api.remover)}
                 onAdicionarExtra={acao(api.adicionarExtra)}

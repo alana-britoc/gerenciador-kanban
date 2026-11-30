@@ -1816,3 +1816,20 @@ button.atividade-item:hover {
   margin-bottom: 12px;
 }
 
+/* seletor de quadro no topo */
+.quadros-barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quadros-barra .campo {
+  width: auto;
+  min-width: 140px;
+  max-width: 220px;
+}
+
+.quadros-confirmar {
+  font-size: 0.85rem;
+}
