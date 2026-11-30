@@ -60,4 +60,22 @@ class QuadroControllerTest {
                 .andExpect(jsonPath("$.historico[?(@.cartaoId == " + id + " && @.destinoNome == 'Feito')]").isNotEmpty())
                 .andExpect(jsonPath("$.notificacoes[?(@.cartaoId == " + id + ")]").isNotEmpty());
     }
+
+    // esta classe não tem rollback: o quadro de teste tem nome único e é apagado no fim
+    @Test
+    void visaoGeralSoTemOsCartoesDoQuadroPedido() throws Exception {
+        long outro = quadroService.criar("Visao " + System.nanoTime()).id();
+        try {
+            long noPadrao = service.criar(quadroId(), TipoCartao.TAREFA, "No padrão", "", "Só no padrão").getId();
+            long noOutro = service.criar(outro, TipoCartao.TAREFA, "No outro", "", "Só no outro").getId();
+
+            mvc.perform(get("/api/quadro").param("quadroId", String.valueOf(outro)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.cartoes[?(@.id == " + noOutro + ")]").isNotEmpty())
+                    .andExpect(jsonPath("$.cartoes[?(@.id == " + noPadrao + ")]").isEmpty())
+                    .andExpect(jsonPath("$.colunas[?(@.nome == 'A fazer')].quantidade").value(Matchers.contains(1)));
+        } finally {
+            quadroService.remover(outro);
+        }
+    }
 }

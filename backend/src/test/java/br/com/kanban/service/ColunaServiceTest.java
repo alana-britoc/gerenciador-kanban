@@ -188,4 +188,17 @@ class ColunaServiceTest {
         long id = novoCartao().getId();
         assertThrows(NoSuchElementException.class, () -> cartoes.mover(id, 999));
     }
+
+    @Test
+    void quantidadePodeSerContadaPorQuadro() {
+        long ia = quadroService.criar("Projeto IA").id();
+        long estudos = quadroService.criar("Estudos").id();
+        cartoes.criar(ia, TipoCartao.TAREFA, "a", "", "detalhe");
+        cartoes.criar(ia, TipoCartao.TAREFA, "b", "", "detalhe");
+        cartoes.criar(estudos, TipoCartao.TAREFA, "c", "", "detalhe");
+
+        assertEquals(2, colunas.listar(ia).get(0).quantidade());
+        assertEquals(1, colunas.listar(estudos).get(0).quantidade());
+        assertEquals(3, colunas.listar().get(0).quantidade());
+    }
 }

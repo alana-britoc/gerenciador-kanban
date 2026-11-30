@@ -216,4 +216,39 @@ class CartaoServiceTest {
 
         assertEquals(Extras.NENHUM, service.item(c.getId()).getExtras());
     }
+
+    @Test
+    void listarSoDevolveOsCartoesDoQuadro() {
+        long ia = quadroService.criar("Projeto IA").id();
+        long estudos = quadroService.criar("Estudos").id();
+        service.criar(ia, TipoCartao.TAREFA, "Treinar", "", "Modelo treinado");
+        service.criar(estudos, TipoCartao.TAREFA, "Ler", "", "Capítulo lido");
+        service.criar(estudos, TipoCartao.BUG, "Resumo errado", "", "Abrir o resumo");
+
+        assertEquals(List.of("Treinar"), service.listar(ia).stream().map(ItemQuadro::getTitulo).toList());
+        assertEquals(List.of("Ler", "Resumo errado"),
+                service.listar(estudos).stream().map(ItemQuadro::getTitulo).toList());
+    }
+
+    @Test
+    void quadroInexistenteFalhaAoCriarEAoListar() {
+        assertThrows(NoSuchElementException.class,
+                () -> service.criar(999, TipoCartao.TAREFA, "Ler", "", "Capítulo lido"));
+        assertThrows(NoSuchElementException.class, () -> service.listar(999));
+    }
+
+    @Test
+    void limiteDaColunaContaPorQuadro() {
+        colunaService.editar(coluna("Fazendo"), "Fazendo", 1);
+        long ia = quadroService.criar("Projeto IA").id();
+        long estudos = quadroService.criar("Estudos").id();
+        ItemQuadro a1 = service.criar(ia, TipoCartao.TAREFA, "a1", "", "ok");
+        ItemQuadro a2 = service.criar(ia, TipoCartao.TAREFA, "a2", "", "ok");
+        ItemQuadro e1 = service.criar(estudos, TipoCartao.TAREFA, "e1", "", "ok");
+
+        service.mover(a1.getId(), coluna("Fazendo"));
+
+        assertThrows(ColunaCheiaException.class, () -> service.mover(a2.getId(), coluna("Fazendo")));
+        assertDoesNotThrow(() -> service.mover(e1.getId(), coluna("Fazendo")));
+    }
 }

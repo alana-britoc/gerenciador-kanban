@@ -149,4 +149,44 @@ class CartaoControllerTest {
         mvc.perform(delete("/api/cartoes/1/extras/ETIQUETA"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void listarFiltraPeloQuadro() throws Exception {
+        long estudos = quadroService.criar("Estudos").id();
+        mvc.perform(post("/api/cartoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quadroId\":" + estudos + ",\"tipo\":\"TAREFA\",\"titulo\":\"Ler\",\"detalhe\":\"Capitulo lido\"}"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(get("/api/cartoes").param("quadroId", String.valueOf(estudos)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].titulo").value("Ler"));
+
+        mvc.perform(get("/api/cartoes").param("quadroId", String.valueOf(quadroId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.titulo == 'Ler')]").isEmpty());
+    }
+
+    @Test
+    void listarSemQuadroDevolve400() throws Exception {
+        mvc.perform(get("/api/cartoes")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void criarSemQuadroDevolve400() throws Exception {
+        mvc.perform(post("/api/cartoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipo\":\"TAREFA\",\"titulo\":\"Ler\",\"detalhe\":\"ok\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void quadroInexistenteDevolve404() throws Exception {
+        mvc.perform(get("/api/cartoes").param("quadroId", "999999")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/cartoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quadroId\":999999,\"tipo\":\"TAREFA\",\"titulo\":\"Ler\",\"detalhe\":\"ok\"}"))
+                .andExpect(status().isNotFound());
+    }
 }
