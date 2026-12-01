@@ -45,9 +45,9 @@ public class QuadroService {
         if (limpo.isEmpty()) {
             throw new IllegalArgumentException("informe o nome do quadro");
         }
-        if (quadros.existsByNomeIgnoreCase(limpo)) {
-            throw new IllegalArgumentException("já existe um quadro chamado " + limpo);
-        }
+        quadros.findByNomeIgnoreCase(limpo).ifPresent(outro -> {
+            throw new IllegalArgumentException("já existe um quadro chamado " + outro.getNome());
+        });
         return resumir(quadros.save(new Quadro(limpo)));
     }
 

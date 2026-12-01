@@ -11,4 +11,6 @@ public interface QuadroRepository extends JpaRepository<Quadro, Long> {
     boolean existsByNomeIgnoreCase(String nome);
 
     Optional<Quadro> findFirstByOrderByIdAsc();
+
+    Optional<Quadro> findByNomeIgnoreCase(String nome);
 }
