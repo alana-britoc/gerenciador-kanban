@@ -1,5 +1,5 @@
 import { req } from './http'
 
-// A tela inteira numa chamada só (Facade no back):
+// A tela inteira de um quadro numa chamada só (Facade no back):
 // { cartoes, colunas, historico, notificacoes }
-export const visaoGeral = () => req('/api/quadro')
+export const visaoGeral = (quadroId) => req(`/api/quadro?quadroId=${quadroId}`)

@@ -43,9 +43,18 @@ public class ColunaService {
         this.limiteInicialFazendo = limiteInicialFazendo;
     }
 
+    /** As colunas são compartilhadas entre os quadros; a quantidade soma os cartões de todos. */
     @Transactional(readOnly = true)
     public List<ResumoColuna> listar() {
         return colunas.findAllByOrderByPosicao().stream().map(this::resumo).toList();
+    }
+
+    /** Igual a {@link #listar()}, mas a quantidade conta só os cartões do quadro informado. */
+    @Transactional(readOnly = true)
+    public List<ResumoColuna> listar(long quadroId) {
+        return colunas.findAllByOrderByPosicao().stream()
+                .map(c -> resumoComQuantidade(c, cartoes.countByColunaAndQuadroId(c, quadroId)))
+                .toList();
     }
 
     /** As três colunas de antes das colunas personalizadas; só cria se o quadro não tiver nenhuma. */
@@ -136,8 +145,11 @@ public class ColunaService {
     }
 
     private ResumoColuna resumo(Coluna c) {
-        return new ResumoColuna(c.getId(), c.getNome(), c.getPosicao(), c.isConclusao(), c.getLimite(),
-                cartoes.countByColuna(c));
+        return resumoComQuantidade(c, cartoes.countByColuna(c));
+    }
+
+    private ResumoColuna resumoComQuantidade(Coluna c, long quantidade) {
+        return new ResumoColuna(c.getId(), c.getNome(), c.getPosicao(), c.isConclusao(), c.getLimite(), quantidade);
     }
 
     private String validarNome(String nome, Long idAtual) {

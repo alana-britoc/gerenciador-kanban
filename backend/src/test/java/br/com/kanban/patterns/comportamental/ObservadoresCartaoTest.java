@@ -1,4 +1,5 @@
 package br.com.kanban.patterns.comportamental;
+import br.com.kanban.service.QuadroService;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,8 +27,15 @@ import br.com.kanban.service.CartaoService;
 // sem transação no teste: os eventos só saem depois do commit do serviço
 @DataJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CartaoService.class, ColunaService.class})
+@Import({CartaoService.class, ColunaService.class, QuadroService.class})
 class ObservadoresCartaoTest {
+
+    @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
 
     @Autowired
     private ColunaService colunaService;
@@ -69,7 +77,7 @@ class ObservadoresCartaoTest {
 
     @Test
     void osDoisObservadoresRecebemOEventoAoChegarEmFeito() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
         service.mover(c.getId(), coluna("Feito"));
 
@@ -86,7 +94,7 @@ class ObservadoresCartaoTest {
 
     @Test
     void notificacaoSoQuandoOCartaoChegaEmFeito() {
-        ItemQuadro c = service.criar(TipoCartao.BUG, "Falha", "", "Abrir o quadro");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.BUG, "Falha", "", "Abrir o quadro");
 
         service.mover(c.getId(), coluna("Fazendo"));
 
@@ -96,7 +104,7 @@ class ObservadoresCartaoTest {
 
     @Test
     void moverParaAMesmaColunaNaoGeraEvento() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
         service.mover(c.getId(), coluna("A fazer"));
 
@@ -108,7 +116,7 @@ class ObservadoresCartaoTest {
         List<MovimentoCartaoEvento> eventos = new ArrayList<>();
         ObservadorCartao qualquer = eventos::add;
         service.adicionarObservador(qualquer);
-        ItemQuadro c = service.criar(TipoCartao.MELHORIA, "Busca", "", "Facilita encontrar");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.MELHORIA, "Busca", "", "Facilita encontrar");
 
         service.mover(c.getId(), coluna("Fazendo"));
         service.removerObservador(qualquer);
@@ -120,7 +128,7 @@ class ObservadoresCartaoTest {
 
     @Test
     void rollbackNaoGeraEvento() {
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
         assertThrows(IllegalStateException.class,
                 () -> new TransactionTemplate(transacoes).executeWithoutResult(status -> {
@@ -138,7 +146,7 @@ class ObservadoresCartaoTest {
             throw new IllegalStateException("observador com defeito");
         };
         service.adicionarObservador(quebrado);
-        ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+        ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
         try {
             assertDoesNotThrow(() -> service.mover(c.getId(), coluna("Feito")));
@@ -155,7 +163,7 @@ class ObservadoresCartaoTest {
         long revisao = colunaService.criar("Revisão", null).id();
         colunaService.marcarConclusao(revisao);
         try {
-            ItemQuadro c = service.criar(TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
+            ItemQuadro c = service.criar(quadroId(), TipoCartao.TAREFA, "Tela", "", "Quadro aparece");
 
             service.mover(c.getId(), coluna("Feito"));
             assertTrue(notificacao.notificacoes().isEmpty(), "Feito deixou de ser a coluna de conclusão");

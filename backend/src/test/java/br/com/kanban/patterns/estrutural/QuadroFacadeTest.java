@@ -36,12 +36,12 @@ class QuadroFacadeTest {
         ResumoColuna fazendo = new ResumoColuna(2, "Fazendo", 1, false, 3, 1);
         var registro = new HistoricoObserver.Registro(1, "Tela", 1, "A fazer", 2, "Fazendo", LocalDateTime.now());
         var notificacao = new NotificacaoObserver.Notificacao(1, "Cartão \"Tela\" chegou em Feito", LocalDateTime.now());
-        when(cartoes.listar()).thenReturn(List.of(cartao));
-        when(colunas.listar()).thenReturn(List.of(fazendo));
+        when(cartoes.listar(5)).thenReturn(List.of(cartao));
+        when(colunas.listar(5)).thenReturn(List.of(fazendo));
         when(historico.registros()).thenReturn(List.of(registro));
         when(notificacoes.notificacoes()).thenReturn(List.of(notificacao));
 
-        QuadroFacade.VisaoQuadro visao = quadro.visaoGeral();
+        QuadroFacade.VisaoQuadro visao = quadro.visaoGeral(5);
 
         assertEquals(List.of(cartao), visao.cartoes());
         assertEquals(List.of(fazendo), visao.colunas());
@@ -74,19 +74,19 @@ class QuadroFacadeTest {
 
     @Test
     void operacoesDeCartaoVaoParaOCartaoService() {
-        quadro.criarCartao(TipoCartao.BUG, "Falha", "", "Abrir o quadro");
+        quadro.criarCartao(5, TipoCartao.BUG, "Falha", "", "Abrir o quadro");
         quadro.editarCartao(1, "Novo título", null, "detalhe");
         quadro.adicionarExtra(1, TipoExtra.ETIQUETA, "front");
         quadro.removerExtra(1, TipoExtra.ETIQUETA, "front");
         quadro.removerCartao(1);
-        quadro.listarCartoes();
+        quadro.listarCartoes(5);
 
-        verify(cartoes).criar(TipoCartao.BUG, "Falha", "", "Abrir o quadro");
+        verify(cartoes).criar(5, TipoCartao.BUG, "Falha", "", "Abrir o quadro");
         verify(cartoes).editar(1, "Novo título", null, "detalhe");
         verify(cartoes).adicionarExtra(1, TipoExtra.ETIQUETA, "front");
         verify(cartoes).removerExtra(1, TipoExtra.ETIQUETA, "front");
         verify(cartoes).remover(1);
-        verify(cartoes).listar();
+        verify(cartoes).listar(5);
         verifyNoInteractions(colunas, historico, notificacoes);
     }
 

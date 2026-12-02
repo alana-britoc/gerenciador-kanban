@@ -1,6 +1,7 @@
 package br.com.kanban.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.kanban.repository.ColunaRepository;
+import br.com.kanban.service.QuadroService;
 
 // sobe a aplicação com o banco em memória dos testes; cada teste desfaz o que gravou
 @SpringBootTest
@@ -32,6 +34,13 @@ class CartaoControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
 
     private void adicionar(String tipo, String valor) throws Exception {
         mvc.perform(post("/api/cartoes/1/extras")
@@ -76,7 +85,7 @@ class CartaoControllerTest {
     void criarBugDevolvePrioridadeInicialAlta() throws Exception {
         mvc.perform(post("/api/cartoes")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tipo\":\"BUG\",\"titulo\":\"Falha\",\"detalhe\":\"Abrir o quadro\"}"))
+                        .content("{\"quadroId\":" + quadroId() + ",\"tipo\":\"BUG\",\"titulo\":\"Falha\",\"detalhe\":\"Abrir o quadro\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tipo").value("BUG"))
                 .andExpect(jsonPath("$.extras.prioridade").value("ALTA"));
@@ -87,7 +96,7 @@ class CartaoControllerTest {
         String titulo = "a".repeat(256);
         mvc.perform(post("/api/cartoes")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tipo\":\"TAREFA\",\"titulo\":\"" + titulo + "\",\"detalhe\":\"ok\"}"))
+                        .content("{\"quadroId\":" + quadroId() + ",\"tipo\":\"TAREFA\",\"titulo\":\"" + titulo + "\",\"detalhe\":\"ok\"}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -139,5 +148,45 @@ class CartaoControllerTest {
     void removerEtiquetaSemDizerQualDevolve400() throws Exception {
         mvc.perform(delete("/api/cartoes/1/extras/ETIQUETA"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listarFiltraPeloQuadro() throws Exception {
+        long estudos = quadroService.criar("Estudos").id();
+        mvc.perform(post("/api/cartoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quadroId\":" + estudos + ",\"tipo\":\"TAREFA\",\"titulo\":\"Ler\",\"detalhe\":\"Capitulo lido\"}"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(get("/api/cartoes").param("quadroId", String.valueOf(estudos)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].titulo").value("Ler"));
+
+        mvc.perform(get("/api/cartoes").param("quadroId", String.valueOf(quadroId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.titulo == 'Ler')]").isEmpty());
+    }
+
+    @Test
+    void listarSemQuadroDevolve400() throws Exception {
+        mvc.perform(get("/api/cartoes")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void criarSemQuadroDevolve400() throws Exception {
+        mvc.perform(post("/api/cartoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipo\":\"TAREFA\",\"titulo\":\"Ler\",\"detalhe\":\"ok\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void quadroInexistenteDevolve404() throws Exception {
+        mvc.perform(get("/api/cartoes").param("quadroId", "999999")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/cartoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quadroId\":999999,\"tipo\":\"TAREFA\",\"titulo\":\"Ler\",\"detalhe\":\"ok\"}"))
+                .andExpect(status().isNotFound());
     }
 }

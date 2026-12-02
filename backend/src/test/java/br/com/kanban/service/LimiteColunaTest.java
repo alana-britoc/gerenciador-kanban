@@ -1,4 +1,5 @@
 package br.com.kanban.service;
+import br.com.kanban.service.QuadroService;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,8 +14,15 @@ import br.com.kanban.domain.TipoCartao;
 import br.com.kanban.patterns.estrutural.ItemQuadro;
 
 @DataJpaTest
-@Import({CartaoService.class, ColunaService.class})
+@Import({CartaoService.class, ColunaService.class, QuadroService.class})
 class LimiteColunaTest {
+
+    @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
 
     @Autowired
     private ColunaService colunaService;
@@ -41,7 +49,7 @@ class LimiteColunaTest {
     private CartaoService service;
 
     private ItemQuadro novo(String titulo) {
-        return service.criar(TipoCartao.TAREFA, titulo, "", "detalhe");
+        return service.criar(quadroId(), TipoCartao.TAREFA, titulo, "", "detalhe");
     }
 
     @Test
