@@ -10,12 +10,13 @@ Um caminho só, do cartão novo até a coluna de conclusão, passando pelos quat
 | 4 | Encher a coluna Fazendo e ver o limite recusar | regra do service | `CartaoService.verificarLimite` |
 | 5 | Ver o quadro inteiro chegando numa chamada só | Facade | `QuadroFacade.visaoGeral` |
 | 6 | (opcional) Criar uma coluna e torná-la a de conclusão | Observer | `NotificacaoObserver`, `ColunaDoEvento` |
+| 7 | (opcional) Criar outro quadro e trocar entre eles | Facade | `QuadroFacade.visaoGeral(quadroId)` |
 
 ## Antes de começar
 
-1. Para começar com o quadro inicial, pare o back e apague a pasta `backend/data/`. O quadro inicial tem as colunas A fazer, Fazendo (limite de 3) e Feito, e dois cartões de exemplo.
+1. Para começar do zero, pare o back e apague a pasta `backend/data/`. O back recria um quadro só, o **Meu quadro**, com as colunas A fazer, Fazendo (limite de 3) e Feito, e dois cartões de exemplo.
 2. Suba o back e o front como no [README](../README.md#como-rodar).
-3. Abra http://localhost:5173 em **duas abas lado a lado**: a segunda mostra o tempo real.
+3. Abra http://localhost:5173 em **duas abas lado a lado**: a segunda mostra o tempo real. As duas precisam estar no mesmo quadro.
 4. Deixe o painel de **Atividade** aberto (o sino no topo).
 5. Na primeira aba, abra o DevTools na aba **Network**, com o filtro `api`. Ele é usado no passo 5.
 
@@ -89,12 +90,12 @@ Com herança, 3 extras dariam 8 subclasses.
 
 **O que mostrar:** antes de soltar, a coluna fica com contorno vermelho e mostra "Coluna cheia (3/3)". Ao soltar, o cartão volta. No menu **Mover para**, a coluna aparece desabilitada, com "(cheia)".
 
-**O que explicar:** essa é uma regra de negócio. Ela fica no `CartaoService.verificarLimite`, e o back responde 409 se alguém tentar mesmo assim, por exemplo pela API. O Facade não trata essa exceção, só deixa ela passar. Isso ajuda a mostrar no passo 5 que ele não tem regra.
+**O que explicar:** essa é uma regra de negócio. Ela fica no `CartaoService.verificarLimite`, e o back responde 409 se alguém tentar mesmo assim, por exemplo pela API. O Facade não trata essa exceção, só deixa ela passar. Isso ajuda a mostrar no passo 5 que ele não tem regra. O limite conta só os cartões do quadro aberto, como o passo 7 mostra.
 
 ## 5. Uma porta de entrada (Facade)
 
 **Na tela:**
-1. Na aba Network, recarregue a página. Aparece o `GET /api/quadro`, que traz cartões, colunas, histórico e notificações. Em modo de desenvolvimento, o React pode fazer essa chamada duas vezes.
+1. Na aba Network, recarregue a página. Aparece o `GET /api/quadro?quadroId=1`, que traz cartões, colunas, histórico e notificações. Em modo de desenvolvimento, o React pode fazer essa chamada duas vezes.
 2. Mova um cartão na **outra aba**. Esta aba recarrega o quadro com um único `GET /api/quadro`.
 
 **O que explicar:**
@@ -113,8 +114,23 @@ Com herança, 3 extras dariam 8 subclasses.
 
 **O que explicar:** o `NotificacaoObserver` não conhece nenhuma coluna fixa. O evento leva uma foto da coluna de destino (`ColunaDoEvento`), e ele só confere se ela é a de conclusão. O histórico guarda o nome da coluna da época, então continua legível mesmo se a coluna for renomeada depois.
 
+## 7. Vários quadros (opcional)
+
+**Na tela:**
+1. No topo, clique no **+** ao lado do seletor de quadros, digite "Estudos" e clique em **Criar quadro**. A tela troca para o quadro novo, vazio e com as mesmas colunas.
+2. Crie um cartão e mova para **Fazendo**. Mesmo com o Fazendo do Meu quadro cheio, aqui ele aceita, e o contador mostra 1/3.
+3. No seletor, volte para o **Meu quadro**.
+4. Para apagar o quadro Estudos, escolha ele de novo, clique na lixeira e confirme. Os cartões dele vão junto.
+
+**O que mostrar:** na aba Network, cada troca de quadro é um único `GET /api/quadro?quadroId=...`.
+
+**O que explicar:**
+- Para ter vários quadros, o front só passou a mandar o `quadroId` para o Facade. A tela continua chegando numa chamada só.
+- Cada quadro tem os seus cartões, e as colunas são as mesmas em todos. O limite conta os cartões de cada quadro separadamente, e essa regra continua no `CartaoService`.
+- O histórico e as notificações juntam os movimentos de todos os quadros.
+
 ## Se algo der errado
 
 - **Quadro vazio ou aviso de erro:** o back não está rodando na porta 8080. Confira o terminal do `mvnw`.
-- **A outra aba não atualiza:** recarregue a aba. Ela se reconecta ao WebSocket ao abrir.
+- **A outra aba não atualiza:** confira se as duas abas estão no mesmo quadro e recarregue a aba. Ela se reconecta ao WebSocket ao abrir.
 - **Recomeçar do zero:** pare o back, apague `backend/data/` e suba de novo.

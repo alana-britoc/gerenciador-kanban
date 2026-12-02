@@ -13,7 +13,7 @@ O roteiro para mostrar cada um funcionando está em [`demonstracao.md`](demonstr
 
 ## Como os padrões se encaixam
 
-Uma requisição entra por um controller, que fala só com o `QuadroFacade`. O Facade repassa para o `CartaoService` ou para o `ColunaService`. O `CartaoService` usa o Factory Method para criar os cartões, o Decorator para montar os extras e, ao mover um cartão, avisa os observadores.
+Uma requisição sobre os cartões, as colunas ou a atividade entra por um controller, que fala só com o `QuadroFacade`. O Facade repassa para o `CartaoService` ou para o `ColunaService`. O `CartaoService` usa o Factory Method para criar os cartões, o Decorator para montar os extras e, ao mover um cartão, avisa os observadores.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
 
 **Solução:** uma fábrica abstrata `CartaoFactory` com o método `criar(...)` e uma fábrica concreta por tipo. O `CartaoService` escolhe a fábrica pelo tipo e não precisa saber como cada cartão é montado.
 
-O método recebe `titulo`, `descricao` e `detalhe`. O `id` é gerado pelo banco quando o `CartaoService` salva o cartão, e o cartão novo entra na primeira coluna do quadro. O campo `detalhe` é obrigatório e seu significado depende do tipo:
+O método recebe `titulo`, `descricao` e `detalhe`. O `id` é gerado pelo banco quando o `CartaoService` salva o cartão, e o cartão novo entra no quadro escolhido, na primeira coluna. O campo `detalhe` é obrigatório e seu significado depende do tipo:
 - critérios de aceite para TAREFA;
 - passos para reprodução para BUG;
 - justificativa para MELHORIA.
@@ -59,7 +59,7 @@ classDiagram
     }
     class CartaoService {
         -fabrica(tipo) CartaoFactory
-        +criar(tipo, titulo, descricao, detalhe) ItemQuadro
+        +criar(quadroId, tipo, titulo, descricao, detalhe) ItemQuadro
     }
     CartaoFactory <|-- TarefaFactory
     CartaoFactory <|-- BugFactory
@@ -187,7 +187,7 @@ classDiagram
     QuadroTempoRealObserver --> QuadroWebSocketHandler : envia a todas as abas
 ```
 
-No front, o histórico e as notificações aparecem em um painel ao lado do quadro.
+No front, o histórico e as notificações aparecem em um painel ao lado do quadro. Eles juntam os movimentos de todos os quadros.
 
 **O aviso só sai depois do commit.** Um movimento desfeito não chega a ninguém, e a aba que recarrega o quadro já recebe a coluna nova. Os observadores já rodam dentro desse "depois do commit", então não devem agendar outro: o Spring não executa um callback registrado nessa fase, e o aviso se perderia.
 
@@ -198,7 +198,7 @@ No front, o histórico e as notificações aparecem em um painel ao lado do quad
 O `QuadroTempoRealObserver` é mais um observador. A cada movimento:
 1. ele publica uma mensagem pequena (`evento`, `cartaoId`, `origemId`, `destinoId`, `horario`) no WebSocket `/ws/quadro`;
 2. o `QuadroWebSocketHandler` envia essa mensagem para todas as abas conectadas;
-3. o front, que também funciona como observador, recarrega o quadro ao receber a mensagem.
+3. o front, que também funciona como observador, recarrega o quadro ao receber a mensagem. A mensagem não diz de qual quadro ela é, então cada aba recarrega o quadro que está aberto nela.
 
 Como o `CartaoService` só conhece a interface `ObservadorCartao`, nada mudou nele para isso.
 
@@ -221,16 +221,17 @@ Mudanças nas colunas também chegam às outras abas: criar, renomear, reordenar
 
 **Solução:** o `QuadroFacade`, em `patterns/estrutural`, é a porta de entrada única para o quadro. Ele fica entre os controllers e esses pedaços, e os controllers falam só com ele.
 - Ele oferece operações de alto nível, como `visaoGeral`, `criarCartao`, `moverCartao`, `adicionarExtra`, `criarColuna` e `reordenarColunas`.
-- O `GET /api/quadro` usa o `visaoGeral` e devolve a tela inteira numa chamada só. É essa rota que o front usa para carregar e recarregar o quadro.
+- O `GET /api/quadro?quadroId=` usa o `visaoGeral` e devolve a tela inteira de um quadro numa chamada só. É essa rota que o front usa para carregar e recarregar o quadro, e também para trocar de quadro.
+- O cadastro de quadros fica de fora: o `QuadrosController`, que lista, cria e remove quadros, fala direto com o `QuadroService`.
 
-O Facade **só repassa e junta resultados**. Validação, limite por coluna e as outras regras continuam no `CartaoService` e no `ColunaService`. Uma exceção de regra, como a de coluna cheia, passa pelo Facade sem ser tratada nele. A única decisão dele é de orquestração: o `visaoGeral` lê cartões e colunas na mesma transação, para a contagem das colunas bater com a lista de cartões.
+O Facade **só repassa e junta resultados**. Validação, limite por coluna e as outras regras continuam no `CartaoService` e no `ColunaService`. Uma exceção de regra, como a de coluna cheia, passa pelo Facade sem ser tratada nele. A única decisão dele é de orquestração: o `visaoGeral` lê cartões e colunas na mesma transação, para a contagem das colunas bater com a lista de cartões. Os cartões e a contagem das colunas são do quadro pedido, e o histórico e as notificações são de todos os quadros.
 
 ```mermaid
 classDiagram
     class QuadroFacade {
-        +visaoGeral() VisaoQuadro
-        +listarCartoes() List~ItemQuadro~
-        +criarCartao(tipo, titulo, descricao, detalhe) ItemQuadro
+        +visaoGeral(quadroId) VisaoQuadro
+        +listarCartoes(quadroId) List~ItemQuadro~
+        +criarCartao(quadroId, tipo, titulo, descricao, detalhe) ItemQuadro
         +moverCartao(id, colunaId) ItemQuadro
         +editarCartao(id, titulo, descricao, detalhe) ItemQuadro
         +adicionarExtra(id, tipo, valor) ItemQuadro
@@ -270,6 +271,6 @@ classDiagram
 
 **Onde está no código:**
 - [`QuadroFacade`](../backend/src/main/java/br/com/kanban/patterns/estrutural/QuadroFacade.java).
-- Quem usa o Facade: [`QuadroController`](../backend/src/main/java/br/com/kanban/controller/QuadroController.java), com o `GET /api/quadro`, e [`CartaoController`](../backend/src/main/java/br/com/kanban/controller/CartaoController.java), [`ColunaController`](../backend/src/main/java/br/com/kanban/controller/ColunaController.java) e [`AtividadeController`](../backend/src/main/java/br/com/kanban/controller/AtividadeController.java).
+- Quem usa o Facade: [`QuadroController`](../backend/src/main/java/br/com/kanban/controller/QuadroController.java), com o `GET /api/quadro?quadroId=`, e [`CartaoController`](../backend/src/main/java/br/com/kanban/controller/CartaoController.java), [`ColunaController`](../backend/src/main/java/br/com/kanban/controller/ColunaController.java) e [`AtividadeController`](../backend/src/main/java/br/com/kanban/controller/AtividadeController.java).
 - No front, [`api/quadro.js`](../frontend/src/api/quadro.js) e o `carregar()` do [`App.jsx`](../frontend/src/App.jsx).
 - Testes: [`QuadroFacadeTest`](../backend/src/test/java/br/com/kanban/patterns/estrutural/QuadroFacadeTest.java) e [`QuadroControllerTest`](../backend/src/test/java/br/com/kanban/controller/QuadroControllerTest.java).
