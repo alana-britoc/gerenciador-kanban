@@ -25,7 +25,8 @@ public class CartaoController {
         this.quadro = quadro;
     }
 
-    public record NovoCartao(@NotNull TipoCartao tipo,
+    public record NovoCartao(@NotNull Long quadroId,
+                             @NotNull TipoCartao tipo,
                              @NotBlank @Size(max = Cartao.TAMANHO_TITULO) String titulo,
                              @Size(max = Cartao.TAMANHO_TEXTO) String descricao,
                              @NotBlank @Size(max = Cartao.TAMANHO_TEXTO) String detalhe) {}
@@ -39,15 +40,16 @@ public class CartaoController {
     public record NovoExtra(@NotNull TipoExtra tipo,
                             @NotBlank @Size(max = Cartao.TAMANHO_TITULO) String valor) {}
 
+    // GET /api/cartoes?quadroId=1: só os cartões desse quadro
     @GetMapping
-    public List<ItemQuadro> listar() {
-        return quadro.listarCartoes();
+    public List<ItemQuadro> listar(@RequestParam long quadroId) {
+        return quadro.listarCartoes(quadroId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ItemQuadro criar(@Valid @RequestBody NovoCartao novo) {
-        return quadro.criarCartao(novo.tipo(), novo.titulo(), novo.descricao(), novo.detalhe());
+        return quadro.criarCartao(novo.quadroId(), novo.tipo(), novo.titulo(), novo.descricao(), novo.detalhe());
     }
 
     @PatchMapping("/{id}/coluna")

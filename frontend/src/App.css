@@ -1816,3 +1816,64 @@ button.atividade-item:hover {
   margin-bottom: 12px;
 }
 
+/* seletor de quadro no topo */
+.quadros-barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quadros-barra .campo {
+  width: auto;
+  min-width: 140px;
+  max-width: 220px;
+}
+
+.quadros-confirmar {
+  font-size: 0.85rem;
+}
+
+/* topo no celular: o seletor de quadro desce para uma linha própria */
+@media (max-width: 760px) {
+  .topo-conteudo {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--altura-topo);
+    padding: 8px 16px;
+    row-gap: 8px;
+  }
+
+  .topo-acoes {
+    display: contents;
+  }
+
+  .marca {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .marca > div {
+    min-width: 0;
+  }
+
+  .marca strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topo-resumo {
+    margin-left: auto;
+  }
+
+  .topo-acoes > .quadros-barra {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
+  .quadros-barra .campo {
+    flex: 1 1 140px;
+    max-width: none;
+  }
+}

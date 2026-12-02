@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import br.com.kanban.domain.Cartao;
 import br.com.kanban.domain.Coluna;
 import br.com.kanban.domain.ExtraAplicado;
+import br.com.kanban.domain.Quadro;
 import br.com.kanban.domain.TipoCartao;
 import br.com.kanban.patterns.comportamental.ColunaDoEvento;
 import br.com.kanban.patterns.comportamental.MovimentoCartaoEvento;
@@ -36,19 +37,23 @@ public class CartaoService {
 
     private final CartaoRepository repositorio;
     private final ColunaService colunas;
+    private final QuadroService quadros;
     private final CartaoFactory tarefaFactory = new TarefaFactory();
     private final CartaoFactory bugFactory = new BugFactory();
     private final CartaoFactory melhoriaFactory = new MelhoriaFactory();
     private final List<ObservadorCartao> observadores = new CopyOnWriteArrayList<>();
 
-    public CartaoService(CartaoRepository repositorio, ColunaService colunas) {
+    public CartaoService(CartaoRepository repositorio, ColunaService colunas, QuadroService quadros) {
         this.repositorio = repositorio;
         this.colunas = colunas;
+        this.quadros = quadros;
     }
 
+    /** Os cartões de um quadro; quadro que não existe dá NoSuchElementException (404). */
     @Transactional(readOnly = true)
-    public List<ItemQuadro> listar() {
-        return repositorio.findAll(Sort.by("id")).stream()
+    public List<ItemQuadro> listar(long quadroId) {
+        quadros.buscar(quadroId);
+        return repositorio.findByQuadroId(quadroId, Sort.by("id")).stream()
                 .map(this::decorar)
                 .toList();
     }
@@ -67,10 +72,12 @@ public class CartaoService {
         return decorado;
     }
 
-    // Factory Method; o cartão novo entra na primeira coluna do quadro
-    public ItemQuadro criar(TipoCartao tipo, String titulo, String descricao, String detalhe) {
+    // Factory Method; o cartão novo entra na primeira coluna, no quadro escolhido
+    public ItemQuadro criar(long quadroId, TipoCartao tipo, String titulo, String descricao, String detalhe) {
+        Quadro quadro = quadros.buscar(quadroId);
         Cartao cartao = fabrica(tipo).criar(titulo, descricao, detalhe);
         cartao.setColuna(colunas.primeira());
+        cartao.setQuadro(quadro);
         return decorar(repositorio.save(cartao));
     }
 
@@ -89,7 +96,7 @@ public class CartaoService {
         Coluna origem = cartao.coluna();
         boolean mudou = origem.getId() != destino.getId();
         if (mudou) {
-            verificarLimite(destino);
+            verificarLimite(destino, cartao.quadro());
         }
         cartao.setColuna(destino);
         Cartao salvo = repositorio.save(cartao);
@@ -105,9 +112,10 @@ public class CartaoService {
         repositorio.delete(buscar(id));
     }
 
-    private void verificarLimite(Coluna destino) {
+    // o limite vale por quadro: cada quadro pode ter, por exemplo, 3 cartões em Fazendo
+    private void verificarLimite(Coluna destino, Quadro quadro) {
         Integer limite = destino.getLimite();
-        if (limite != null && repositorio.countByColuna(destino) >= limite) {
+        if (limite != null && repositorio.countByColunaAndQuadro(destino, quadro) >= limite) {
             throw new ColunaCheiaException(destino, limite);
         }
     }

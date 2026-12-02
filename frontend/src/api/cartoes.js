@@ -2,7 +2,8 @@ import { req } from './http'
 
 const BASE = '/api/cartoes'
 
-export const listar = () => req(BASE)
+export const listar = (quadroId) => req(`${BASE}?quadroId=${quadroId}`)
+// o cartão leva o quadroId no corpo
 export const criar = (cartao) => req(BASE, { method: 'POST', body: JSON.stringify(cartao) })
 export const mover = (id, colunaId) =>
   req(`${BASE}/${id}/coluna`, { method: 'PATCH', body: JSON.stringify({ colunaId }) })

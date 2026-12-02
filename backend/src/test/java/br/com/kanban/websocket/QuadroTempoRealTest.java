@@ -1,4 +1,5 @@
 package br.com.kanban.websocket;
+import br.com.kanban.service.QuadroService;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,6 +32,13 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.datasource.url=jdbc:h2:mem:kanban-websocket;DB_CLOSE_DELAY=-1")
 class QuadroTempoRealTest {
+
+    @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
 
     @Autowired
     private ColunaRepository colunaRepositorio;
@@ -96,7 +104,7 @@ class QuadroTempoRealTest {
         BlockingQueue<String> aba1 = abrirAba();
         BlockingQueue<String> aba2 = abrirAba();
         esperarConexoes(2);
-        long id = service.criar(TipoCartao.TAREFA, "Tempo real", "", "Outra aba atualiza").getId();
+        long id = service.criar(quadroId(), TipoCartao.TAREFA, "Tempo real", "", "Outra aba atualiza").getId();
 
         service.mover(id, coluna("Fazendo"));
 
@@ -117,7 +125,7 @@ class QuadroTempoRealTest {
     void movimentoDesfeitoNaoEAvisado() throws Exception {
         BlockingQueue<String> aba = abrirAba();
         esperarConexoes(1);
-        long id = service.criar(TipoCartao.TAREFA, "Rollback", "", "Ninguém é avisado").getId();
+        long id = service.criar(quadroId(), TipoCartao.TAREFA, "Rollback", "", "Ninguém é avisado").getId();
 
         transacao.executeWithoutResult(status -> {
             service.mover(id, coluna("Feito"));

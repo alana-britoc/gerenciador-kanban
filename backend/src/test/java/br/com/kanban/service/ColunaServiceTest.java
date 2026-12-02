@@ -1,4 +1,5 @@
 package br.com.kanban.service;
+import br.com.kanban.service.QuadroService;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -16,8 +17,15 @@ import br.com.kanban.patterns.estrutural.ItemQuadro;
 import br.com.kanban.service.ColunaService.ResumoColuna;
 
 @DataJpaTest
-@Import({CartaoService.class, ColunaService.class})
+@Import({CartaoService.class, ColunaService.class, QuadroService.class})
 class ColunaServiceTest {
+
+    @Autowired
+    private QuadroService quadroService;
+
+    private long quadroId() {
+        return quadroService.padrao().getId();
+    }
 
     @Autowired
     private ColunaService colunas;
@@ -39,7 +47,7 @@ class ColunaServiceTest {
     }
 
     private ItemQuadro novoCartao() {
-        return cartoes.criar(TipoCartao.TAREFA, "Cartão", "", "detalhe");
+        return cartoes.criar(quadroId(), TipoCartao.TAREFA, "Cartão", "", "detalhe");
     }
 
     @Test
@@ -179,5 +187,18 @@ class ColunaServiceTest {
     void moverParaColunaInexistenteFalha() {
         long id = novoCartao().getId();
         assertThrows(NoSuchElementException.class, () -> cartoes.mover(id, 999));
+    }
+
+    @Test
+    void quantidadePodeSerContadaPorQuadro() {
+        long ia = quadroService.criar("Projeto IA").id();
+        long estudos = quadroService.criar("Estudos").id();
+        cartoes.criar(ia, TipoCartao.TAREFA, "a", "", "detalhe");
+        cartoes.criar(ia, TipoCartao.TAREFA, "b", "", "detalhe");
+        cartoes.criar(estudos, TipoCartao.TAREFA, "c", "", "detalhe");
+
+        assertEquals(2, colunas.listar(ia).get(0).quantidade());
+        assertEquals(1, colunas.listar(estudos).get(0).quantidade());
+        assertEquals(3, colunas.listar().get(0).quantidade());
     }
 }

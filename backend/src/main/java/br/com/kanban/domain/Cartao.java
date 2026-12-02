@@ -49,6 +49,12 @@ public class Cartao implements ItemQuadro {
     @JoinColumn(name = "coluna_id")
     private Coluna coluna;
 
+    // nula no banco pelo mesmo motivo da coluna; a MigracaoQuadros move os
+    // cartões antigos para o quadro padrão, e todo cartão novo nasce com quadro
+    @ManyToOne
+    @JoinColumn(name = "quadro_id")
+    private Quadro quadro;
+
     // Os decoradores não são salvos: o banco guarda os extras na ordem em que
     // foram aplicados, e o CartaoService remonta a pilha de decoradores ao ler.
     @ElementCollection(fetch = FetchType.EAGER)
@@ -78,9 +84,13 @@ public class Cartao implements ItemQuadro {
     public void setTitulo(String titulo) { this.titulo = titulo; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public void setColuna(Coluna coluna) { this.coluna = coluna; }
+    public void setQuadro(Quadro quadro) { this.quadro = quadro; }
 
     // sem prefixo "get" para a entidade da coluna não ir para o JSON; o JSON leva o colunaId
     public Coluna coluna() { return coluna; }
+
+    // sem prefixo "get" para a entidade do quadro não ir para o JSON
+    public Quadro quadro() { return quadro; }
 
     // sem prefixo "get" para não aparecer no JSON do cartão
     public List<ExtraAplicado> extrasAplicados() {
